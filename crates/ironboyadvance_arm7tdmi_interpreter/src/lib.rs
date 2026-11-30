@@ -44,9 +44,6 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
     fn cycle(&mut self, cpu: &mut Arm7tdmiCpu<I>) {
         let pc = cpu.pc() & !0x1;
         let cpu_state = cpu.cpsr().state();
-        let context = cpu.cpu_context_mut();
-        context.pc = pc;
-        context.cpu_state = cpu_state;
 
         match cpu_state {
             CpuState::Arm => {
@@ -55,8 +52,6 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let next_memory_access = *cpu.next_memory_access();
                 let next = cpu.load_32(pc, next_memory_access);
                 cpu.set_pipeline([pipeline[1], next]);
-                let pipeline = *cpu.pipeline();
-                cpu.cpu_context_mut().pipeline = pipeline;
 
                 let lut_index = ((encoding >> 16) & 0x0FF0) | ((encoding >> 4) & 0x000F);
                 let instruction = (self.arm_lut[lut_index as usize])(encoding);
@@ -86,8 +81,6 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let next_memory_access = *cpu.next_memory_access();
                 let next = cpu.load_16(pc, next_memory_access);
                 cpu.set_pipeline([pipeline[1], next]);
-                let pipeline = *cpu.pipeline();
-                cpu.cpu_context_mut().pipeline = pipeline;
 
                 let lut_index = encoding as u16 >> 6;
                 let instruction = (self.thumb_lut[lut_index as usize])(encoding as u16);

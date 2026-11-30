@@ -1,10 +1,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use getset::{Getters, MutGetters};
-use ironboyadvance_arm7tdmi::{
-    CpuState,
-    memory::{CpuContext, MemoryInterface},
-};
+use ironboyadvance_arm7tdmi::{CpuState, memory::MemoryInterface};
 use ironboyadvance_arm7tdmi_jit::JitInterface;
 use ironboyadvance_common::{
     memory::{MemoryAccess, MemoryAccessWidth, SystemMemoryAccess},
@@ -38,6 +35,23 @@ pub const ROM_WS2_HI: u32 = 0x0D00_0000;
 pub const SRAM_LO: u32 = 0x0E00_0000;
 pub const SRAM_HI: u32 = 0x0F00_0000;
 
+#[derive(Debug, Copy, Clone)]
+struct LastInstructionFetch {
+    pc: u32,
+    cpu_state: CpuState,
+    pipeline: [u32; 2],
+}
+
+impl Default for LastInstructionFetch {
+    fn default() -> Self {
+        Self {
+            pc: 0,
+            cpu_state: CpuState::Arm,
+            pipeline: [0; 2],
+        }
+    }
+}
+
 #[derive(Getters, MutGetters)]
 pub struct SystemBus {
     bios: Bios,
@@ -46,9 +60,9 @@ pub struct SystemBus {
     io_registers: IoRegisters,
     cartridge: Cartridge,
     scheduler: Rc<RefCell<Scheduler<GbaEvent>>>,
-    cpu_context: CpuContext,
+    last_instruction_fetch: LastInstructionFetch,
+    last_memory_access: u8,
     dma_open_bus_value: u32,
-    last_access: u8,
 }
 
 impl MemoryInterface for SystemBus {
@@ -60,15 +74,35 @@ impl MemoryInterface for SystemBus {
     }
 
     fn load_16(&mut self, address: u32, access: u8) -> u32 {
+        if MemoryAccess::Instruction.is_set(access) {
+            self.last_instruction_fetch.pc = address;
+        }
+
         self.cycle(address, access, MemoryAccessWidth::HalfWord);
         let value = self.read_16(address) as u32;
+
+        if MemoryAccess::Instruction.is_set(access) {
+            self.last_instruction_fetch.cpu_state = CpuState::Thumb;
+            self.last_instruction_fetch.pipeline = [self.last_instruction_fetch.pipeline[1], value];
+        }
+
         self.latch_dma_open_bus(access, (value << 16) | value);
         value
     }
 
     fn load_32(&mut self, address: u32, access: u8) -> u32 {
+        if MemoryAccess::Instruction.is_set(access) {
+            self.last_instruction_fetch.pc = address;
+        }
+
         self.cycle(address, access, MemoryAccessWidth::Word);
         let value = self.read_32(address);
+
+        if MemoryAccess::Instruction.is_set(access) {
+            self.last_instruction_fetch.cpu_state = CpuState::Arm;
+            self.last_instruction_fetch.pipeline = [self.last_instruction_fetch.pipeline[1], value];
+        }
+
         self.latch_dma_open_bus(access, value);
         value
     }
@@ -98,10 +132,6 @@ impl MemoryInterface for SystemBus {
         }
         self.scheduler.borrow_mut().step(1);
         self.handle_events();
-    }
-
-    fn cpu_context_mut(&mut self) -> &mut CpuContext {
-        &mut self.cpu_context
     }
 }
 
@@ -245,9 +275,9 @@ impl SystemBus {
             io_registers: IoRegisters::new(scheduler.clone()),
             cartridge,
             scheduler,
-            cpu_context: CpuContext::default(),
+            last_instruction_fetch: LastInstructionFetch::default(),
+            last_memory_access: 0,
             dma_open_bus_value: 0,
-            last_access: 0,
         }
     }
 
@@ -269,14 +299,14 @@ impl SystemBus {
     }
 
     fn open_bus_read(&self, address: u32, width: MemoryAccessWidth) -> u32 {
-        let value = match MemoryAccess::Dma.is_set(self.last_access) {
+        let value = match MemoryAccess::Dma.is_set(self.last_memory_access) {
             true => self.dma_open_bus_value,
-            false => match self.cpu_context.cpu_state {
-                CpuState::Arm => self.cpu_context.pipeline[1],
+            false => match self.last_instruction_fetch.cpu_state {
+                CpuState::Arm => self.last_instruction_fetch.pipeline[1],
                 CpuState::Thumb => {
-                    let decoded = self.cpu_context.pipeline[0] & 0xFFFF;
-                    let fetched = self.cpu_context.pipeline[1] & 0xFFFF;
-                    let pc = self.cpu_context.pc;
+                    let decoded = self.last_instruction_fetch.pipeline[0] & 0xFFFF;
+                    let fetched = self.last_instruction_fetch.pipeline[1] & 0xFFFF;
+                    let pc = self.last_instruction_fetch.pc;
                     match pc & 0xFF00_0000 {
                         // Approximation, cant get to $+6 for aligned and $+2 for unaligned
                         // See GBATEK - GBA Unpredictable Things.
@@ -307,8 +337,8 @@ impl SystemBus {
             self.run_dma();
         }
 
-        self.last_access = access_pattern;
-        self.bios.set_pc(self.cpu_context.pc);
+        self.last_memory_access = access_pattern;
+        self.bios.set_pc(self.last_instruction_fetch.pc);
 
         let access = match MemoryAccess::Sequential.is_set(access_pattern) {
             true => MemoryAccess::Sequential,

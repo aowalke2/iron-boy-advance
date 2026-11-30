@@ -1,5 +1,5 @@
 use dynasmrt::{DynasmApi, aarch64::Assembler};
-use ironboyadvance_arm7tdmi::memory::{CpuContext, MemoryInterface};
+use ironboyadvance_arm7tdmi::memory::MemoryInterface;
 use ironboyadvance_arm7tdmi_jit::{Compile, JitInterface, decode_arm, decode_thumb};
 
 struct DummyBus;
@@ -24,9 +24,6 @@ impl MemoryInterface for DummyBus {
         unimplemented!()
     }
     fn idle_cycle(&mut self) {
-        unimplemented!()
-    }
-    fn cpu_context_mut(&mut self) -> &mut CpuContext {
         unimplemented!()
     }
 }

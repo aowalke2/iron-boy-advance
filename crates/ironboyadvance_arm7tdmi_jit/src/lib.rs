@@ -88,9 +88,6 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
     fn cycle(&mut self, cpu: &mut Arm7tdmiCpu<I>) {
         let pc = cpu.pc() & !0x1;
         let cpu_state = cpu.cpsr().state();
-        let context = cpu.cpu_context_mut();
-        context.pc = pc;
-        context.cpu_state = cpu_state;
 
         match cpu_state {
             CpuState::Arm => {
@@ -99,8 +96,6 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let next_memory_access = *cpu.next_memory_access();
                 let next = cpu.load_32(pc, next_memory_access);
                 cpu.set_pipeline([pipeline[1], next]);
-                let pipeline = *cpu.pipeline();
-                cpu.cpu_context_mut().pipeline = pipeline;
 
                 let instruction = decode_arm(encoding);
                 cpu.set_last_instruction(Some(LastInstruction::Arm(instruction)));
@@ -125,8 +120,6 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let next_memory_access = *cpu.next_memory_access();
                 let next = cpu.load_16(pc, next_memory_access);
                 cpu.set_pipeline([pipeline[1], next]);
-                let pipeline = *cpu.pipeline();
-                cpu.cpu_context_mut().pipeline = pipeline;
 
                 let instruction = decode_thumb(encoding as u16);
                 cpu.set_last_instruction(Some(LastInstruction::Thumb(instruction)));

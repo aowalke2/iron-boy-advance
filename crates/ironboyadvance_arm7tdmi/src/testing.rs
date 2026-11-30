@@ -6,7 +6,7 @@ use rayon::prelude::*;
 
 use ironboyadvance_common::memory::{MemoryAccess, SystemMemoryAccess};
 
-use crate::memory::{CpuContext, MemoryInterface};
+use crate::memory::MemoryInterface;
 use crate::{
     AluOperationsOpcode, ExecutionStrategy,
     arm::ArmInstruction,
@@ -81,7 +81,6 @@ pub struct TestBus {
     base_address: u32,
     opcode: u32,
     transactions: VecDeque<Transaction>,
-    cpu_context: CpuContext,
 }
 
 impl TestBus {
@@ -138,10 +137,6 @@ impl MemoryInterface for TestBus {
     }
 
     fn idle_cycle(&mut self) {}
-
-    fn cpu_context_mut(&mut self) -> &mut CpuContext {
-        &mut self.cpu_context
-    }
 }
 
 impl SystemMemoryAccess for TestBus {
@@ -166,7 +161,6 @@ impl TestBus {
             base_address,
             opcode,
             transactions,
-            cpu_context: CpuContext::default(),
         }
     }
 }

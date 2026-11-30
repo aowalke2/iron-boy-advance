@@ -25,15 +25,12 @@ pub unsafe extern "C" fn fetch_next_arm<I: MemoryInterface>(cpu: *mut Arm7tdmiCp
     cpu.advance_pc_arm();
 
     let pc = cpu.pc() & !0x1;
-    cpu.cpu_context_mut().pc = pc;
 
     let pipeline = *cpu.pipeline();
     cpu.set_next_memory_access(access_pattern as u8);
     let next = cpu.load_32(pc, access_pattern as u8);
 
     cpu.set_pipeline([pipeline[1], next]);
-    let pipeline = *cpu.pipeline();
-    cpu.cpu_context_mut().pipeline = pipeline;
 }
 
 pub unsafe extern "C" fn fetch_next_thumb<I: MemoryInterface>(cpu: *mut Arm7tdmiCpu<I>, access_pattern: u32) {
@@ -41,15 +38,12 @@ pub unsafe extern "C" fn fetch_next_thumb<I: MemoryInterface>(cpu: *mut Arm7tdmi
     cpu.advance_pc_thumb();
 
     let pc = cpu.pc() & !0x1;
-    cpu.cpu_context_mut().pc = pc;
 
     let pipeline = *cpu.pipeline();
     cpu.set_next_memory_access(access_pattern as u8);
     let next = cpu.load_16(pc, access_pattern as u8);
 
     cpu.set_pipeline([pipeline[1], next]);
-    let pipeline = *cpu.pipeline();
-    cpu.cpu_context_mut().pipeline = pipeline;
 }
 
 pub unsafe extern "C" fn should_exit_block<I: MemoryInterface + JitInterface>(cpu: *mut Arm7tdmiCpu<I>) -> u32 {

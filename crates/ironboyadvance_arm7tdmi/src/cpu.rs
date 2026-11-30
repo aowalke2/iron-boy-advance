@@ -1,12 +1,7 @@
 use getset::{Getters, MutGetters, Setters};
 use ironboyadvance_common::memory::MemoryAccess;
 
-use crate::{
-    Condition, Exception,
-    arm::ArmInstruction,
-    memory::{CpuContext, MemoryInterface},
-    thumb::ThumbInstruction,
-};
+use crate::{Condition, Exception, arm::ArmInstruction, memory::MemoryInterface, thumb::ThumbInstruction};
 
 use super::{CpuMode, CpuState, psr::ProgramStatusRegister};
 
@@ -69,10 +64,6 @@ impl<I: MemoryInterface> MemoryInterface for Arm7tdmiCpu<I> {
 
     fn idle_cycle(&mut self) {
         self.bus.idle_cycle();
-    }
-
-    fn cpu_context_mut(&mut self) -> &mut CpuContext {
-        self.bus.cpu_context_mut()
     }
 }
 
@@ -153,7 +144,6 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
     }
 
     pub fn pipeline_flush(&mut self) {
-        self.cpu_context_mut().pc = self.general_registers[PC];
         match self.cpsr.state() {
             CpuState::Arm => {
                 self.pipeline[0] = self.load_32(
