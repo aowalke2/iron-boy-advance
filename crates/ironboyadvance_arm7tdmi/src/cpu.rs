@@ -1,5 +1,5 @@
 use getset::{Getters, MutGetters, Setters};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::{memory::MemoryAccess, save_state::SaveState};
 
 use crate::{Condition, Exception, arm::ArmInstruction, memory::MemoryInterface, thumb::ThumbInstruction};
 
@@ -28,9 +28,9 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
     #[getset(get_mut = "pub")]
     cpsr: ProgramStatusRegister,
     pipeline: [u32; 2],
+    next_memory_access: u8,
     #[getset(get = "pub", get_mut = "pub", set = "pub")]
     bus: I,
-    next_memory_access: u8,
     last_instruction: Option<LastInstruction>,
     show_logs: bool,
     #[getset(skip)]
@@ -79,8 +79,8 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             spsrs: [ProgramStatusRegister::from_bits_with_defaults(0x13); 5],
             cpsr: ProgramStatusRegister::from_bits_with_defaults(0x13),
             pipeline: [0; 2],
-            bus,
             next_memory_access: MemoryAccess::Instruction | MemoryAccess::NonSequential,
+            bus,
             last_instruction: None,
             show_logs,
             bios_loaded,
@@ -325,5 +325,95 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
     fn bios_square_root(&mut self) {
         let value = self.register(0);
         self.set_register(0, (value as f64).sqrt() as u32);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CpuSnapshot {
+    general_registers: [u32; 16],
+    banked_registers_fiq: [u32; 7],
+    banked_registers_svc: [u32; 2],
+    banked_registers_abt: [u32; 2],
+    banked_registers_irq: [u32; 2],
+    banked_registers_und: [u32; 2],
+    spsrs: [u32; 5],
+    cpsr: u32,
+    pipeline: [u32; 2],
+    next_memory_access: u8,
+}
+
+impl<I: MemoryInterface> SaveState for Arm7tdmiCpu<I> {
+    type Snapshot = CpuSnapshot;
+
+    fn save_state(&self) -> Self::Snapshot {
+        CpuSnapshot {
+            general_registers: self.general_registers,
+            banked_registers_fiq: self.banked_registers_fiq,
+            banked_registers_svc: self.banked_registers_svc,
+            banked_registers_abt: self.banked_registers_abt,
+            banked_registers_irq: self.banked_registers_irq,
+            banked_registers_und: self.banked_registers_und,
+            spsrs: self.spsrs.map(|spsr| spsr.into_bits()),
+            cpsr: self.cpsr.into_bits(),
+            pipeline: self.pipeline,
+            next_memory_access: self.next_memory_access,
+        }
+    }
+
+    fn load_state(&mut self, snapshot: Self::Snapshot) {
+        let CpuSnapshot {
+            general_registers,
+            banked_registers_fiq,
+            banked_registers_svc,
+            banked_registers_abt,
+            banked_registers_irq,
+            banked_registers_und,
+            spsrs,
+            cpsr,
+            pipeline,
+            next_memory_access,
+        } = snapshot;
+
+        self.general_registers = general_registers;
+        self.banked_registers_fiq = banked_registers_fiq;
+        self.banked_registers_svc = banked_registers_svc;
+        self.banked_registers_abt = banked_registers_abt;
+        self.banked_registers_irq = banked_registers_irq;
+        self.banked_registers_und = banked_registers_und;
+        self.spsrs = spsrs.map(ProgramStatusRegister::from_bits_with_defaults);
+        self.cpsr = ProgramStatusRegister::from_bits_with_defaults(cpsr);
+        self.pipeline = pipeline;
+        self.next_memory_access = next_memory_access;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ironboyadvance_common::save_state::SaveState;
+
+    use crate::{
+        cpu::{Arm7tdmiCpu, CpuSnapshot},
+        testing::TestBus,
+    };
+
+    #[test]
+    fn restore_and_save() {
+        let snapshot = CpuSnapshot {
+            general_registers: std::array::from_fn(|i| 0x100 + i as u32),
+            banked_registers_fiq: std::array::from_fn(|i| 0x200 + i as u32),
+            banked_registers_svc: [0x300, 0x301],
+            banked_registers_abt: [0x400, 0x401],
+            banked_registers_irq: [0x500, 0x501],
+            banked_registers_und: [0x600, 0x601],
+            spsrs: [0x80000010, 0x40000032, 0x2000009F, 0x10000057, 0x9000007B],
+            cpsr: 0xF00000D1,
+            pipeline: [0x700, 0x701],
+            next_memory_access: 0b01,
+        };
+
+        let mut cpu = Arm7tdmiCpu::new(TestBus::default(), false, false);
+        cpu.load_state(snapshot);
+        let new_snapshot = cpu.save_state();
+        assert_eq!(snapshot, new_snapshot);
     }
 }
