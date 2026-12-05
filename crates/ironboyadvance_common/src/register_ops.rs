@@ -69,7 +69,6 @@ impl RegisterOps<u32> for u32 {
 mod tests {
     use super::*;
 
-    // Read mask clears bits 11/15 (write-only), write mask clears bits 0-3 (read-only).
     struct MaskedReg(u16);
 
     impl RegisterOps<u16> for MaskedReg {
@@ -93,24 +92,23 @@ mod tests {
     #[test]
     fn test_read_mask_clears_write_only_bits() {
         let value = MaskedReg(0xFFFF);
-        // Low byte is fully readable; high byte drops bits 11 and 15.
         assert_eq!(value.read_byte(0x00000000), 0xFF);
         assert_eq!(value.read_byte(0x00000001), 0x77);
     }
 
     #[test]
     fn test_write_mask_protects_read_only_bits() {
-        let mut value = MaskedReg(0x000F); // read-only bits 0-3 set
-        value.write_byte(0x00000000, 0x00); // try to clear the whole low byte
-        assert_eq!(value.register(), 0x000F); // read-only bits preserved
+        let mut value = MaskedReg(0x000F);
+        value.write_byte(0x00000000, 0x00);
+        assert_eq!(value.register(), 0x000F);
     }
 
     #[test]
     fn test_write_mask_allows_writable_bits() {
         let mut value = MaskedReg(0x0000);
-        value.write_byte(0x00000000, 0xFF); // bits 4-7 writable, 0-3 protected
+        value.write_byte(0x00000000, 0xFF);
         assert_eq!(value.register(), 0x00F0);
-        value.write_byte(0x00000001, 0xFF); // whole high byte writable
+        value.write_byte(0x00000001, 0xFF);
         assert_eq!(value.register(), 0xFFF0);
     }
 
@@ -246,13 +244,11 @@ mod tests {
         let original: u32 = 0x12345678;
         let mut value: u32 = 0x00000000;
 
-        // Write all bytes
         value.write_byte(0x00000000, 0x78);
         value.write_byte(0x00000001, 0x56);
         value.write_byte(0x00000002, 0x34);
         value.write_byte(0x00000003, 0x12);
 
-        // Read them back
         assert_eq!(value.read_byte(0x00000000), 0x78);
         assert_eq!(value.read_byte(0x00000001), 0x56);
         assert_eq!(value.read_byte(0x00000002), 0x34);

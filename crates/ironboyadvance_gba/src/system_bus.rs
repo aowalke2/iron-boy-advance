@@ -133,6 +133,14 @@ impl MemoryInterface for SystemBus {
         self.scheduler.borrow_mut().step(1);
         self.handle_events();
     }
+
+    fn halted(&self) -> bool {
+        self.halt_mode() == HaltMode::Halted
+    }
+
+    fn timestamp(&self) -> usize {
+        self.scheduler.borrow().timestamp()
+    }
 }
 
 impl JitInterface for SystemBus {

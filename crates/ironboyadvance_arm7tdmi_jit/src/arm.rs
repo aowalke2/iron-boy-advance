@@ -129,6 +129,12 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
             emit_call(assembler, guest::log_instruction::<I> as *const ());
         }
 
+        dynasm! { assembler
+            ; .arch aarch64
+            ; mov x0, x19
+        }
+        emit_call(assembler, guest::record_trace_line::<I> as *const ());
+
         instruction.compile::<I>(assembler);
         dynasm! { assembler
             ; .arch aarch64

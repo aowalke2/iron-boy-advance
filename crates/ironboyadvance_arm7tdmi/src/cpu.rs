@@ -1,7 +1,7 @@
 use getset::{Getters, MutGetters, Setters};
 use ironboyadvance_common::{memory::MemoryAccess, save_state::SaveState};
 
-use crate::{Condition, Exception, arm::ArmInstruction, memory::MemoryInterface, thumb::ThumbInstruction};
+use crate::{Condition, Exception, arm::ArmInstruction, memory::MemoryInterface, thumb::ThumbInstruction, trace::Tracer};
 
 use super::{CpuMode, CpuState, psr::ProgramStatusRegister};
 
@@ -32,9 +32,11 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
     #[getset(get = "pub", get_mut = "pub", set = "pub")]
     bus: I,
     last_instruction: Option<LastInstruction>,
-    show_logs: bool,
     #[getset(skip)]
     bios_loaded: bool,
+    show_logs: bool,
+    #[getset(get = "pub")]
+    tracer: Option<Tracer>,
 }
 
 impl<I: MemoryInterface> MemoryInterface for Arm7tdmiCpu<I> {
@@ -65,6 +67,14 @@ impl<I: MemoryInterface> MemoryInterface for Arm7tdmiCpu<I> {
     fn idle_cycle(&mut self) {
         self.bus.idle_cycle();
     }
+
+    fn halted(&self) -> bool {
+        self.bus.halted()
+    }
+
+    fn timestamp(&self) -> usize {
+        self.bus.timestamp()
+    }
 }
 
 impl<I: MemoryInterface> Arm7tdmiCpu<I> {
@@ -82,8 +92,9 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             next_memory_access: MemoryAccess::Instruction | MemoryAccess::NonSequential,
             bus,
             last_instruction: None,
-            show_logs,
             bios_loaded,
+            show_logs,
+            tracer: None,
         };
 
         match bios_loaded {
@@ -326,9 +337,28 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
         let value = self.register(0);
         self.set_register(0, (value as f64).sqrt() as u32);
     }
+
+    pub fn start_tracer(&mut self) {
+        self.tracer = Some(Tracer::new())
+    }
+
+    pub fn record_trace_line(&mut self) {
+        if self.tracer.is_none() {
+            return;
+        }
+
+        let cpu_snapshot = self.save_state();
+        let halted = self.halted();
+        let timestamp = self.timestamp();
+
+        if let Some(tracer) = &mut self.tracer {
+            tracer.record(cpu_snapshot, halted, timestamp);
+        }
+    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Getters)]
+#[getset(get = "pub")]
 pub struct CpuSnapshot {
     general_registers: [u32; 16],
     banked_registers_fiq: [u32; 7],

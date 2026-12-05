@@ -26,6 +26,12 @@ impl MemoryInterface for DummyBus {
     fn idle_cycle(&mut self) {
         unimplemented!()
     }
+    fn halted(&self) -> bool {
+        unimplemented!()
+    }
+    fn timestamp(&self) -> usize {
+        unimplemented!()
+    }
 }
 
 impl JitInterface for DummyBus {

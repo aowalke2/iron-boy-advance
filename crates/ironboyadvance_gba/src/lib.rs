@@ -32,7 +32,7 @@ mod timer_control;
 pub const FPS: f32 = CPU_CLOCK_SPEED as f32 / CYCLES_PER_FRAME as f32;
 
 pub use apu::APU_SAMPLING_FREQUENCY;
-
+pub use ironboyadvance_arm7tdmi::trace::TraceLine;
 pub use ppu::{CYCLES_PER_FRAME, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 
 #[derive(Error, Debug)]
@@ -91,6 +91,17 @@ impl<E: ExecutionStrategy<SystemBus>> GameBoyAdvance<E> {
                 }
                 self.strategy.cycle(&mut self.arm7tdmi);
             }
+        }
+    }
+
+    pub fn start_tracer(&mut self) {
+        self.arm7tdmi.start_tracer();
+    }
+
+    pub fn trace_lines(&self) -> &[TraceLine] {
+        match self.arm7tdmi.tracer() {
+            Some(tracer) => tracer.lines(),
+            None => &[],
         }
     }
 }

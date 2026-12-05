@@ -16,6 +16,10 @@ pub trait MemoryInterface {
     fn store_32(&mut self, address: u32, value: u32, access_pattern: u8);
 
     fn idle_cycle(&mut self);
+
+    fn halted(&self) -> bool;
+
+    fn timestamp(&self) -> usize;
 }
 
 impl<I: MemoryInterface> Arm7tdmiCpu<I> {

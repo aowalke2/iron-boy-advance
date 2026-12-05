@@ -137,6 +137,14 @@ impl MemoryInterface for TestBus {
     }
 
     fn idle_cycle(&mut self) {}
+
+    fn halted(&self) -> bool {
+        false
+    }
+
+    fn timestamp(&self) -> usize {
+        0
+    }
 }
 
 impl SystemMemoryAccess for TestBus {

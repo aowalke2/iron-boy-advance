@@ -1847,9 +1847,6 @@ dependencies = [
 [[package]]
 name = "ironboyadvance_common"
 version = "0.1.0"
-dependencies = [
- "getset",
-]
 
 [[package]]
 name = "ironboyadvance_gba"

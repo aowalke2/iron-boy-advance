@@ -60,6 +60,7 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 if *cpu.show_logs() {
                     debug!("{}", instruction.disassemble(cpu));
                 }
+                cpu.record_trace_line();
 
                 let condition = instruction.cond();
                 if condition != Condition::AL && !cpu.is_condition_met(condition) {
@@ -89,6 +90,7 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 if *cpu.show_logs() {
                     debug!("{}", instruction.disassemble(cpu));
                 }
+                cpu.record_trace_line();
 
                 match instruction.execute(cpu) {
                     CpuAction::Advance(memory_access) => {

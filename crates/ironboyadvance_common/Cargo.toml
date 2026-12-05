@@ -3,5 +3,3 @@ name = "ironboyadvance_common"
 version = "0.1.0"
 edition = "2024"
 
-[dependencies]
-getset = { workspace = true }

@@ -12,6 +12,7 @@ pub mod memory;
 pub mod psr;
 pub mod testing;
 pub mod thumb;
+pub mod trace;
 
 pub const CPU_CLOCK_SPEED: u32 = 16777216;
 
