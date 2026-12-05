@@ -120,3 +120,61 @@ mod jit {
         assert_jit_frame_hash("external/gba-tests/unsafe/unsafe.gba", 600);
     }
 }
+
+#[cfg(target_arch = "aarch64")]
+mod trace_compare {
+    use super::common::{files::repo_path, trace::assert_traces_match};
+    use std::fs;
+
+    const TRACED_FRAMES: usize = 10;
+
+    fn assert_rom_traces_match(rom: &str) {
+        let bytes = fs::read(repo_path(rom)).unwrap_or_else(|error| panic!("failed to read {rom}: {error}"));
+        assert_traces_match(bytes, TRACED_FRAMES);
+    }
+
+    #[test]
+    fn arm() {
+        assert_rom_traces_match("external/gba-tests/arm/arm.gba");
+    }
+
+    #[test]
+    fn thumb() {
+        assert_rom_traces_match("external/gba-tests/thumb/thumb.gba");
+    }
+
+    #[test]
+    fn memory() {
+        assert_rom_traces_match("external/gba-tests/memory/memory.gba");
+    }
+
+    #[test]
+    fn nes() {
+        assert_rom_traces_match("external/gba-tests/nes/nes.gba");
+    }
+
+    #[test]
+    fn save_none() {
+        assert_rom_traces_match("external/gba-tests/save/none.gba");
+    }
+
+    #[test]
+    fn save_sram() {
+        assert_rom_traces_match("external/gba-tests/save/sram.gba");
+    }
+
+    #[test]
+    fn save_flash64() {
+        assert_rom_traces_match("external/gba-tests/save/flash64.gba");
+    }
+
+    #[test]
+    fn save_flash128() {
+        assert_rom_traces_match("external/gba-tests/save/flash128.gba");
+    }
+
+    #[test]
+    fn unsafe_access() {
+        assert_rom_traces_match("external/gba-tests/unsafe/unsafe.gba");
+    }
+}
