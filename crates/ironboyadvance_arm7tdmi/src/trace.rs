@@ -29,3 +29,9 @@ impl Tracer {
         });
     }
 }
+
+impl Default for Tracer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
