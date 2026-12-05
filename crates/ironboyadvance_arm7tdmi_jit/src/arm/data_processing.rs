@@ -402,12 +402,16 @@ impl Compile for DataProcessing {
                 emit_call(assembler, guest::pipeline_flush::<I> as *const ());
                 emit_action(assembler, CpuAction::PipelineFlush);
             }
-            false => match shift_by {
-                ShiftBy::Immediate => emit_action(
+            false => match (is_immediate, shift_by) {
+                (true, _) => emit_action(
                     assembler,
                     CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
                 ),
-                ShiftBy::Register => emit_action(
+                (false, ShiftBy::Immediate) => emit_action(
+                    assembler,
+                    CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
+                ),
+                (false, ShiftBy::Register) => emit_action(
                     assembler,
                     CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
                 ),
