@@ -31,6 +31,7 @@ impl Execute for HalfwordAndSignedDataTransfer {
         let updates_base = self.write_back() || !pre_index;
         let s = self.signed();
         let h = self.halfword();
+        let mut flush = false;
         match load {
             true => {
                 let value = match (s, h) {
@@ -42,7 +43,8 @@ impl Execute for HalfwordAndSignedDataTransfer {
 
                 if let Some(value) = value {
                     if updates_base {
-                        write_back(cpu, rn, offset, rn != rd && rn == PC);
+                        flush = rn != rd && rn == PC;
+                        write_back(cpu, rn, offset, flush);
                     }
                     cpu.idle_cycle();
                     cpu.set_register(rd, value);
@@ -58,20 +60,22 @@ impl Execute for HalfwordAndSignedDataTransfer {
                     (false, true) => {
                         cpu.store_16(address, value as u16, MemoryAccess::NonSequential as u8);
                         if updates_base {
-                            write_back(cpu, rn, offset, rn == PC);
+                            flush = rn == PC;
+                            write_back(cpu, rn, offset, flush);
                         }
                     }
                     (true, _) => {
                         cpu.idle_cycle();
                         if updates_base {
-                            write_back(cpu, rn, offset, rn == PC);
+                            flush = rn == PC;
+                            write_back(cpu, rn, offset, flush);
                         }
                     }
                 };
             }
         }
 
-        match load && rd == PC {
+        match flush || load && rd == PC {
             true => {
                 cpu.pipeline_flush();
                 CpuAction::PipelineFlush
@@ -81,9 +85,10 @@ impl Execute for HalfwordAndSignedDataTransfer {
     }
 }
 
-fn write_back<I: MemoryInterface>(cpu: &mut Arm7tdmiCpu<I>, rn: usize, offset: u32, flush_first: bool) {
-    if flush_first {
-        cpu.pipeline_flush();
-    }
+fn write_back<I: MemoryInterface>(cpu: &mut Arm7tdmiCpu<I>, rn: usize, offset: u32, flush_follows: bool) {
+    let offset = match flush_follows {
+        true => offset.wrapping_add(4),
+        false => offset,
+    };
     cpu.set_register(rn, cpu.register(rn).wrapping_add(offset));
 }
