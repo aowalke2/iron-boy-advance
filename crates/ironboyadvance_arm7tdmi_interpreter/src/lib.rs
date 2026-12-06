@@ -1,7 +1,5 @@
 use ironboyadvance_arm7tdmi::{
-    Condition, CpuAction, CpuState, ExecutionStrategy,
-    cpu::{Arm7tdmiCpu, LastInstruction},
-    memory::MemoryInterface,
+    Condition, CpuAction, CpuState, ExecutionStrategy, cpu::Arm7tdmiCpu, memory::MemoryInterface,
 };
 use ironboyadvance_common::memory::AccessPattern;
 
@@ -53,7 +51,6 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
 
                 let lut_index = ((encoding >> 16) & 0x0FF0) | ((encoding >> 4) & 0x000F);
                 let instruction = (self.arm_lut[lut_index as usize])(encoding);
-                cpu.set_last_instruction(Some(LastInstruction::Arm(instruction)));
 
                 cpu.record_trace_line(encoding);
 
@@ -80,7 +77,6 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
 
                 let lut_index = encoding as u16 >> 6;
                 let instruction = (self.thumb_lut[lut_index as usize])(encoding as u16);
-                cpu.set_last_instruction(Some(LastInstruction::Thumb(instruction)));
 
                 cpu.record_trace_line(encoding);
 

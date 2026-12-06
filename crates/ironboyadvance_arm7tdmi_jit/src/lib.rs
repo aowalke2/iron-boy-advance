@@ -1,11 +1,7 @@
 use std::collections::HashMap;
 
 use dynasmrt::{Assembler, AssemblyOffset, DynasmApi, aarch64::Aarch64Relocation, dynasm};
-use ironboyadvance_arm7tdmi::{
-    CpuAction, CpuState, ExecutionStrategy,
-    cpu::{Arm7tdmiCpu, LastInstruction},
-    memory::MemoryInterface,
-};
+use ironboyadvance_arm7tdmi::{CpuAction, CpuState, ExecutionStrategy, cpu::Arm7tdmiCpu, memory::MemoryInterface};
 use thiserror::Error;
 
 use crate::{arm::compile_arm_block, thumb::compile_thumb_block};
@@ -97,9 +93,6 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let next = cpu.load_32(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
-                let instruction = decode_arm(encoding);
-                cpu.set_last_instruction(Some(LastInstruction::Arm(instruction)));
-
                 let address = pc.wrapping_sub(8);
                 let offset = *self
                     .blocks
@@ -120,9 +113,6 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let next_access_pattern = *cpu.next_access_pattern();
                 let next = cpu.load_16(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
-
-                let instruction = decode_thumb(encoding as u16);
-                cpu.set_last_instruction(Some(LastInstruction::Thumb(instruction)));
 
                 let address = pc.wrapping_sub(4);
                 let offset = *self

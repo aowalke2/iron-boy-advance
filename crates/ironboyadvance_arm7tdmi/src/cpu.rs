@@ -1,19 +1,13 @@
 use getset::{Getters, MutGetters, Setters};
 use ironboyadvance_common::{memory::AccessPattern, save_state::SaveState};
 
-use crate::{Condition, Exception, arm::ArmInstruction, memory::MemoryInterface, thumb::ThumbInstruction, trace::Tracer};
+use crate::{Condition, Exception, memory::MemoryInterface, trace::Tracer};
 
 use super::{CpuMode, CpuState, psr::ProgramStatusRegister};
 
 pub const SP: usize = 13;
 pub const LR: usize = 14;
 pub const PC: usize = 15;
-
-#[derive(Debug, Clone, Copy)]
-pub enum LastInstruction {
-    Arm(ArmInstruction),
-    Thumb(ThumbInstruction),
-}
 
 #[derive(Getters, MutGetters, Setters)]
 #[getset(get = "pub", set = "pub")]
@@ -31,7 +25,6 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
     next_access_pattern: u8,
     #[getset(get = "pub", get_mut = "pub", set = "pub")]
     bus: I,
-    last_instruction: Option<LastInstruction>,
     #[getset(skip)]
     bios_loaded: bool,
     #[getset(get = "pub")]
@@ -90,7 +83,6 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             pipeline: [0; 2],
             next_access_pattern: AccessPattern::Instruction | AccessPattern::NonSequential,
             bus,
-            last_instruction: None,
             bios_loaded,
             tracer: None,
         };

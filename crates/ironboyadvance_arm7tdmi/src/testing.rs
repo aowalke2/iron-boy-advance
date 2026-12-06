@@ -7,13 +7,7 @@ use rayon::prelude::*;
 use ironboyadvance_common::memory::{AccessPattern, AccessWidth, SystemMemoryAccess};
 
 use crate::memory::MemoryInterface;
-use crate::{
-    AluOperationsOpcode, ExecutionStrategy,
-    arm::ArmInstruction,
-    cpu::{Arm7tdmiCpu, LastInstruction},
-    psr::ProgramStatusRegister,
-    thumb::ThumbInstruction,
-};
+use crate::{CpuState, ExecutionStrategy, cpu::Arm7tdmiCpu, psr::ProgramStatusRegister};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -311,7 +305,9 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
         cpu.set_banked_registers_abt(initial_state.r_abt);
         cpu.set_banked_registers_irq(initial_state.r_irq);
         cpu.set_banked_registers_und(initial_state.r_und);
-        cpu.set_cpsr(ProgramStatusRegister::from_bits_with_defaults(initial_state.cpsr));
+        let initial_cpsr = ProgramStatusRegister::from_bits_with_defaults(initial_state.cpsr);
+        let initial_cpu_state = initial_cpsr.state();
+        cpu.set_cpsr(initial_cpsr);
         cpu.set_spsrs(initial_state.spsr.map(ProgramStatusRegister::from_bits_with_defaults));
         cpu.set_pipeline(initial_state.pipeline);
         cpu.set_next_access_pattern(initial_state.access_pattern as u8);
@@ -362,12 +358,9 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
         let expected = ProgramStatusRegister::from_bits_with_defaults(final_state.cpsr);
 
         // The booth multiplication sets the carry. data sheet says its set to a meaningless value. Will ignore result
-        let is_mutliply = match cpu.last_instruction() {
-            Some(LastInstruction::Arm(ArmInstruction::Multiply(_) | ArmInstruction::MultiplyLong(_))) => true,
-            Some(LastInstruction::Thumb(ThumbInstruction::AluOperations(operation))) => {
-                AluOperationsOpcode::from(operation.opcode()) == AluOperationsOpcode::MUL
-            }
-            _ => false,
+        let is_mutliply = match initial_cpu_state {
+            CpuState::Arm => (opcode & 0x0FC000F0) == 0x00000090 || (opcode & 0x0F8000F0) == 0x00800090,
+            CpuState::Thumb => (opcode & 0xFFC0) == 0x4340,
         };
 
         let actual = cpu.cpsr_mut();
