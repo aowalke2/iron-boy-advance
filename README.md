@@ -1,6 +1,6 @@
 # Iron Boy Advance
 
-Iron Boy Advance a Game Boy Advance emulator, written in rust.
+Iron Boy Advance is a Game Boy Advance emulator, written in Rust.
 
 ## Features
 
@@ -33,10 +33,7 @@ Iron Boy Advance a Game Boy Advance emulator, written in rust.
       - [ ] Tile Viewer
       - [ ] Map Viewer
     - [ ] Audio Channel Visualizer
-    - [ ] Log viewer
-      - [ ] Searchable disassembler log window
-      - [ ] Executed Instruction Log
-      - [ ] Exportable log files
+    - [ ] Debugger
     - [x] Screenshots
   - [ ] WASM frontend
   - [x] Drag and drop file loading
@@ -44,7 +41,63 @@ Iron Boy Advance a Game Boy Advance emulator, written in rust.
   - [x] Pausing
   - [x] Game Controller input
 
+## Usage
+
+### Building and Running
+
+You need a Rust toolchain with edition 2024 support. The commands below use [just](https://github.com/casey/just).
+
+```sh
+just run-rom path/to/game
+just run-bios path/to/bios path/to/game
+just run-release path/to/bios path/to/game
+```
+
+`run-release` is an optimized build. The other two are development builds and run slower.
+
+A ROM can also be dropped onto the window.
+
+| Option          | Short | Description                                                                                                   |
+| --------------- | ----- | ------------------------------------------------------------------------------------------------------------- |
+| `--rom <path>`  | `-r`  | ROM to load (GBA, GBC or GB)                                                                                  |
+| `--bios <path>` | `-b`  | External BIOS, remembered for next time                                                                       |
+| `--jit`         | `-j`  | Use the JIT instead of the interpreter. Experimental, aarch64 only, and currently slower than the interpreter |
+| `--debug`       | `-d`  | Also log debug messages                                                                                       |
+
+Without an external BIOS only the Divide and Square Root BIOS calls are stubbed, so most GBA games need one.
+
+Warnings and errors are written to `ironboyadvance.log` in the working directory. Save files are written next to the ROM and screenshots to `screenshots/`.
+
+### Controls
+
+| Game Boy | Keyboard   |
+| -------- | ---------- |
+| D-pad    | Arrow keys |
+| A        | X          |
+| B        | Z          |
+| L        | A          |
+| R        | S          |
+| Start    | Enter      |
+| Select   | Backspace  |
+
+| Action     | Key     |
+| ---------- | ------- |
+| Pause      | Cmd + P |
+| Reset      | Cmd + R |
+| Show FPS   | F3      |
+| Screenshot | F4      |
+| Quit       | Escape  |
+
+Game controllers are also supported.
+
 ## Testing
+
+The test ROMs and test data are git submodules:
+
+```sh
+git submodule update --init
+cargo test --workspace
+```
 
 ### GBA
 
@@ -77,14 +130,14 @@ Iron Boy Advance a Game Boy Advance emulator, written in rust.
 
 ### Docs
 
-- [GBATEK](https://problemkaputt.de/gbatek.htm) - The meat and potatoes, an amazing, essential peice of documention.
-- [TONC](https://gbadev.net/tonc/foreword.html) - Helped alot with the component implementations and I had a lot of fun running the demos.
+- [GBATEK](https://problemkaputt.de/gbatek.htm) - The meat and potatoes, an amazing, essential piece of documentation.
+- [TONC](https://gbadev.net/tonc/foreword.html) - Helped a lot with the component implementations and I had a lot of fun running the demos.
 
 ### Emulators
 
-- [NanoBoyAdvance](https://github.com/nba-emu/NanoBoyAdvance) - An awesome project, it really helped me get a lot of the concepts of gba emulation, especially when I was stuck.
-- [mgba](https://github.com/mgba-emu/mgba) - I've been a fan of this project since I knew what an emulator was; its so awesome.
-- [rustboyadvance-ng](https://github.com/michelhe/rustboyadvance-ng) - the first emulator written in rust I ever came across and it inspired me to start making an eumlator.
+- [NanoBoyAdvance](https://codeberg.org/nba-emu/NanoBoyAdvance) - An awesome project, it really helped me get a lot of the concepts of gba emulation, especially when I was stuck.
+- [mgba](https://github.com/mgba-emu/mgba) - I've been a fan of this project since I knew what an emulator was; it's so awesome.
+- [rustboyadvance-ng](https://github.com/michelhe/rustboyadvance-ng) - the first emulator written in rust I ever came across and it inspired me to start making an emulator.
 
 ### Test Suites
 
@@ -94,8 +147,8 @@ Iron Boy Advance a Game Boy Advance emulator, written in rust.
 
 ### Blogs
 
-- [Gregory Gaines' blog](https://www.gregorygaines.com/) - Super helpful posts on the decomposing the ARM7TDMI instruction set and scheduler based game loops.
-- [RadDad772's blog](https://raddad772.github.io/) - Great posts about the PPU that really help TONC click for me.
+- [Gregory Gaines' blog](https://www.gregorygaines.com/) - Super helpful posts on decomposing the ARM7TDMI instruction set and scheduler based game loops.
+- [RadDad772's blog](https://raddad772.github.io/) - Great posts about the PPU that really helped TONC click for me.
 - [jsgroth's blog](https://jsgroth.dev/blog/) - Cool posts that helped me improve the sound quality of my emulator.
 
 ### Libraries
