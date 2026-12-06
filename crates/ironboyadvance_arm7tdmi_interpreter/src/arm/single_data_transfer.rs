@@ -40,18 +40,17 @@ impl Execute for SingleDataTransfer {
 
         let load = self.load();
         let byte = self.byte();
-        let write_back = self.write_back();
+        let updates_base = self.write_back() || !pre_index;
+        let mut flush = false;
         match load {
             true => {
                 let value = match byte {
                     true => cpu.load_8(address, MemoryAccess::NonSequential as u8),
                     false => cpu.load_rotated_32(address, MemoryAccess::NonSequential as u8),
                 };
-                if write_back || !pre_index {
-                    if rn != rd && rn == PC {
-                        cpu.pipeline_flush();
-                    }
-                    cpu.set_register(rn, cpu.register(rn).wrapping_add(offset));
+                if updates_base {
+                    flush = rn != rd && rn == PC;
+                    write_back(cpu, rn, offset, flush);
                 }
                 cpu.idle_cycle();
                 cpu.set_register(rd, value);
@@ -65,16 +64,14 @@ impl Execute for SingleDataTransfer {
                     true => cpu.store_8(address, value as u8, MemoryAccess::NonSequential as u8),
                     false => cpu.store_32(address, value, MemoryAccess::NonSequential as u8),
                 };
-                if write_back || !pre_index {
-                    if rn == PC {
-                        cpu.pipeline_flush();
-                    }
-                    cpu.set_register(rn, cpu.register(rn).wrapping_add(offset));
+                if updates_base {
+                    flush = rn == PC;
+                    write_back(cpu, rn, offset, flush);
                 }
             }
         }
 
-        match load && rd == PC {
+        match flush || load && rd == PC {
             true => {
                 cpu.pipeline_flush();
                 CpuAction::PipelineFlush
@@ -82,4 +79,12 @@ impl Execute for SingleDataTransfer {
             false => CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
         }
     }
+}
+
+fn write_back<I: MemoryInterface>(cpu: &mut Arm7tdmiCpu<I>, rn: usize, offset: u32, flush_follows: bool) {
+    let offset = match flush_follows {
+        true => offset.wrapping_add(4),
+        false => offset,
+    };
+    cpu.set_register(rn, cpu.register(rn).wrapping_add(offset));
 }

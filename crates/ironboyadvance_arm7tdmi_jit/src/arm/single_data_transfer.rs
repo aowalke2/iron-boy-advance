@@ -82,6 +82,7 @@ impl Compile for SingleDataTransfer {
             }
         }
 
+        let mut flush = false;
         match load {
             true => {
                 let load_function = match byte {
@@ -102,7 +103,8 @@ impl Compile for SingleDataTransfer {
                 }
 
                 if updates_base {
-                    emit_write_back::<I>(assembler, rn, rn != rd && rn as usize == PC);
+                    flush = rn != rd && rn as usize == PC;
+                    emit_write_back::<I>(assembler, rn, flush);
                 }
 
                 dynasm! { assembler
@@ -151,12 +153,13 @@ impl Compile for SingleDataTransfer {
                 emit_call(assembler, store_function);
 
                 if updates_base {
-                    emit_write_back::<I>(assembler, rn, rn as usize == PC);
+                    flush = rn as usize == PC;
+                    emit_write_back::<I>(assembler, rn, flush);
                 }
             }
         }
 
-        match load && rd as usize == PC {
+        match flush || load && rd as usize == PC {
             true => {
                 dynasm! { assembler
                     ; .arch aarch64
@@ -178,13 +181,12 @@ impl Compile for SingleDataTransfer {
     }
 }
 
-fn emit_write_back<I: MemoryInterface>(assembler: &mut Assembler<Aarch64Relocation>, rn: u32, flush_first: bool) {
-    if flush_first {
+fn emit_write_back<I: MemoryInterface>(assembler: &mut Assembler<Aarch64Relocation>, rn: u32, flush_follows: bool) {
+    if flush_follows {
         dynasm! { assembler
             ; .arch aarch64
-            ; mov x0, x19
+            ; add w21, w21, #4
         }
-        emit_call(assembler, guest::pipeline_flush::<I> as *const ());
     }
 
     dynasm! { assembler
