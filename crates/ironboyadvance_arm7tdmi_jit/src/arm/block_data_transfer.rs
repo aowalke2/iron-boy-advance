@@ -62,6 +62,7 @@ impl Compile for BlockDataTransfer {
 
         let mut memory_access = MemoryAccess::NonSequential as u32;
         let mut action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+        let mut flush = false;
         match load {
             true => {
                 for (i, register) in (0..16).filter(|&r| (register_list >> r) & 1 == 1).enumerate() {
@@ -85,18 +86,8 @@ impl Compile for BlockDataTransfer {
                     }
 
                     if write_back && i == 0 {
-                        if rn as usize == PC {
-                            dynasm! { assembler
-                                ; .arch aarch64
-                                ; add w21, w21, #4
-                            }
-                            if !transfer_pc {
-                                dynasm! { assembler
-                                    ; .arch aarch64
-                                    ; mov x0, x19
-                                }
-                                emit_call(assembler, guest::pipeline_flush::<I> as *const ());
-                            }
+                        if rn as usize == PC && !transfer_pc {
+                            flush = true;
                         }
 
                         dynasm! { assembler
@@ -169,10 +160,7 @@ impl Compile for BlockDataTransfer {
                     }
                     if register as usize == PC {
                         match write_back && rn as usize == PC {
-                            true => dynasm! { assembler
-                                ; .arch aarch64
-                                ; sub w23, w23, #4
-                            },
+                            true => {}
                             false => dynasm! { assembler
                                 ; .arch aarch64
                                 ; add w23, w23, #4
@@ -190,15 +178,7 @@ impl Compile for BlockDataTransfer {
                     emit_call(assembler, guest::store_32::<I> as *const ());
                     if write_back && i == 0 {
                         if rn as usize == PC {
-                            dynasm! { assembler
-                                ; .arch aarch64
-                                ; add w21, w21, #4
-                            }
-                            dynasm! { assembler
-                                ; .arch aarch64
-                                ; mov x0, x19
-                            }
-                            emit_call(assembler, guest::pipeline_flush::<I> as *const ());
+                            flush = true;
                         }
 
                         dynasm! { assembler
@@ -220,6 +200,15 @@ impl Compile for BlockDataTransfer {
                     memory_access = MemoryAccess::Sequential as u32;
                 }
             }
+        }
+
+        if flush {
+            dynasm! { assembler
+                ; .arch aarch64
+                ; mov x0, x19
+            }
+            emit_call(assembler, guest::pipeline_flush::<I> as *const ());
+            action = CpuAction::PipelineFlush;
         }
 
         if switch_mode {

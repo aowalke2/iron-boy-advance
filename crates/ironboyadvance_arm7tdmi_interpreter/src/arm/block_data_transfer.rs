@@ -40,6 +40,7 @@ impl Execute for BlockDataTransfer {
         let write_back = self.write_back();
         let mut memory_access = MemoryAccess::NonSequential;
         let mut action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+        let mut flush = false;
         match load {
             true => {
                 for (i, register) in (0..16).filter(|&r| (register_list >> r) & 1 == 1).enumerate() {
@@ -49,11 +50,8 @@ impl Execute for BlockDataTransfer {
 
                     let value = cpu.load_32(address, memory_access as u8);
                     if write_back && i == 0 {
-                        if rn == PC {
-                            base_address = base_address.wrapping_add(4);
-                            if !transfer_pc {
-                                cpu.pipeline_flush();
-                            }
+                        if rn == PC && !transfer_pc {
+                            flush = true;
                         }
                         cpu.set_register(rn, base_address);
                     }
@@ -85,7 +83,7 @@ impl Execute for BlockDataTransfer {
                     let mut value = cpu.register(register);
                     if register == PC {
                         match write_back && rn == PC {
-                            true => value = value.wrapping_sub(4),
+                            true => {}
                             false => value = value.wrapping_add(4),
                         }
                     }
@@ -93,8 +91,7 @@ impl Execute for BlockDataTransfer {
                     cpu.store_32(address, value, memory_access as u8);
                     if write_back && i == 0 {
                         if rn == PC {
-                            base_address = base_address.wrapping_add(4);
-                            cpu.pipeline_flush();
+                            flush = true;
                         }
                         cpu.set_register(rn, base_address);
                     }
@@ -106,6 +103,11 @@ impl Execute for BlockDataTransfer {
                     memory_access = MemoryAccess::Sequential;
                 }
             }
+        }
+
+        if flush {
+            cpu.pipeline_flush();
+            action = CpuAction::PipelineFlush;
         }
 
         if switch_mode {
