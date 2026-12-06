@@ -21,6 +21,12 @@ impl Compile for SingleDataSwap {
             ; .arch aarch64
             ; mov w20, w0
         }
+        if rn as usize == PC {
+            dynasm! { assembler
+               ; .arch aarch64
+               ; add w20, w20, #4
+            }
+        }
 
         dynasm! { assembler
             ; .arch aarch64

@@ -13,7 +13,11 @@ impl Execute for SingleDataSwap {
         let rn = self.rn() as usize;
         let rm = self.rm() as usize;
 
-        let address = cpu.register(rn);
+        let mut address = cpu.register(rn);
+        if rn == PC {
+            address += 4;
+        }
+
         let mut source = cpu.register(rm);
         if rm == PC {
             source += 4;
