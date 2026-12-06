@@ -123,14 +123,18 @@ mod jit {
 
 #[cfg(target_arch = "aarch64")]
 mod trace_compare {
-    use super::common::{files::repo_path, trace::assert_traces_match};
+    use super::common::{
+        files::repo_path,
+        trace::{assert_traces_match, trace_lines},
+    };
     use std::fs;
 
     const TRACED_FRAMES: usize = 10;
 
     fn assert_rom_traces_match(rom: &str) {
         let bytes = fs::read(repo_path(rom)).unwrap_or_else(|error| panic!("failed to read {rom}: {error}"));
-        assert_traces_match(bytes, TRACED_FRAMES);
+        let (interpreter_lines, jit_lines) = trace_lines(bytes, TRACED_FRAMES, &[]);
+        assert_traces_match(&interpreter_lines, &jit_lines, TRACED_FRAMES);
     }
 
     #[test]

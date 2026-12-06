@@ -38,13 +38,17 @@ mod rom_output {
 mod trace_compare {
     use super::{
         PROGRAM,
-        common::{rom::build_rom, trace::assert_traces_match},
+        common::{
+            rom::build_rom,
+            trace::{assert_traces_match, trace_lines},
+        },
     };
 
     const TRACED_FRAMES: usize = 2;
 
     #[test]
     fn interpreter_and_jit_lines_match() {
-        assert_traces_match(build_rom(PROGRAM), TRACED_FRAMES);
+        let (interpreter_lines, jit_lines) = trace_lines(build_rom(PROGRAM), TRACED_FRAMES, &[]);
+        assert_traces_match(&interpreter_lines, &jit_lines, TRACED_FRAMES);
     }
 }

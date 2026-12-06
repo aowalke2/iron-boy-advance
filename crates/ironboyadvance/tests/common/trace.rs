@@ -5,33 +5,47 @@ use ironboyadvance_gba::{CYCLES_PER_FRAME, GameBoyAdvance, TraceLine};
 
 use super::files::{fresh_temp_directory, remove_temp_directory};
 
-fn interpreter_lines(rom: Vec<u8>, frames: usize) -> Vec<TraceLine> {
+fn interpreter_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) -> Vec<TraceLine> {
     let directory = fresh_temp_directory();
     let path = directory.join("program.gba");
     let mut gba = GameBoyAdvance::new(path, rom, Vec::new(), 0, false, Interpreter::new()).unwrap();
     gba.start_tracer();
+
+    for &(timestamp, input) in button_inputs {
+        gba.handle_pressed_buttons_at(timestamp, input);
+    }
+
     gba.run(frames * CYCLES_PER_FRAME, 0);
     let lines = gba.trace_lines().to_vec();
     remove_temp_directory(&directory);
     lines
 }
 
-fn jit_lines(rom: Vec<u8>, frames: usize) -> Vec<TraceLine> {
+fn jit_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) -> Vec<TraceLine> {
     let directory = fresh_temp_directory();
     let path = directory.join("program.gba");
     let mut gba = GameBoyAdvance::new(path, rom, Vec::new(), 0, false, JitCompiler::new().unwrap()).unwrap();
     gba.start_tracer();
+
+    for &(timestamp, input) in button_inputs {
+        gba.handle_pressed_buttons_at(timestamp, input);
+    }
+
     gba.run(frames * CYCLES_PER_FRAME, 0);
     let lines = gba.trace_lines().to_vec();
     remove_temp_directory(&directory);
     lines
 }
 
-pub fn assert_traces_match(rom: Vec<u8>, frames: usize) {
-    let interpreter_lines = interpreter_lines(rom.clone(), frames);
-    let jit_lines = jit_lines(rom, frames);
+pub fn trace_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) -> (Vec<TraceLine>, Vec<TraceLine>) {
+    (
+        interpreter_lines(rom.clone(), frames, button_inputs),
+        jit_lines(rom, frames, button_inputs),
+    )
+}
 
-    for (position, (interpreter_line, jit_line)) in interpreter_lines.iter().zip(&jit_lines).enumerate() {
+pub fn assert_traces_match(interpreter_lines: &[TraceLine], jit_lines: &[TraceLine], frames: usize) {
+    for (position, (interpreter_line, jit_line)) in interpreter_lines.iter().zip(jit_lines).enumerate() {
         if interpreter_line != jit_line {
             println!(
                 "previous line: {:#x?}",
