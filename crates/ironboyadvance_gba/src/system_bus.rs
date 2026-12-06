@@ -13,7 +13,7 @@ use crate::{
     bios::Bios,
     cartridge::Cartridge,
     dma_control::ChunkSize,
-    events::{ApuEvent, CartridgeEvent, DmaEvent, GbaEvent, InterruptEvent, PpuEvent, TimerEvent},
+    events::{ApuEvent, CartridgeEvent, DmaEvent, GbaEvent, InterruptEvent, KeypadEvent, PpuEvent, TimerEvent},
     io_registers::IoRegisters,
     memory::Memory,
     system_control::HaltMode,
@@ -372,6 +372,7 @@ impl SystemBus {
                 GbaEvent::Apu(apu_event) => self.handle_apu_event(apu_event),
                 GbaEvent::Dma(dma_event) => self.handle_dma_event(dma_event),
                 GbaEvent::Cartridge(cartridge_event) => self.handle_cartridge_event(cartridge_event),
+                GbaEvent::Keypad(keypad_event) => self.handle_keypad_event(keypad_event),
             }
         }
     }
@@ -380,7 +381,7 @@ impl SystemBus {
         self.io_registers.interrupt_controller().interrupt_pending()
     }
 
-    pub fn raise_interrupt(&mut self, interrupt_event: InterruptEvent) {
+    fn raise_interrupt(&mut self, interrupt_event: InterruptEvent) {
         self.io_registers.interrupt_controller_mut().raise_interrupt(interrupt_event);
     }
 
@@ -392,24 +393,38 @@ impl SystemBus {
         self.io_registers.system_controller_mut().set_halt_mode(HaltMode::Running);
     }
 
-    pub fn handle_ppu_event(&mut self, ppu_event: PpuEvent, timestamp: usize) {
+    fn handle_ppu_event(&mut self, ppu_event: PpuEvent, timestamp: usize) {
         self.io_registers.ppu_mut().handle_event(ppu_event, timestamp);
     }
 
-    pub fn handle_apu_event(&mut self, apu_event: ApuEvent) {
+    fn handle_apu_event(&mut self, apu_event: ApuEvent) {
         self.io_registers.apu_mut().handle_event(apu_event);
     }
 
-    pub fn handle_timer_event(&mut self, timer_event: TimerEvent) {
+    fn handle_timer_event(&mut self, timer_event: TimerEvent) {
         self.io_registers.timer_controller_mut().handle_event(timer_event);
     }
 
-    pub fn handle_dma_event(&mut self, dma_event: DmaEvent) {
+    fn handle_dma_event(&mut self, dma_event: DmaEvent) {
         self.io_registers.dma_controller_mut().handle_event(dma_event);
     }
 
-    pub fn handle_cartridge_event(&mut self, cartridge_event: CartridgeEvent) {
+    fn handle_cartridge_event(&mut self, cartridge_event: CartridgeEvent) {
         self.cartridge.handle_event(cartridge_event);
+    }
+
+    fn handle_keypad_event(&mut self, keypad_event: KeypadEvent) {
+        let keypad = self.io_registers.keypad_mut();
+        keypad.handle_event(keypad_event);
+        if keypad.keypad_interrupt_raised() {
+            self.raise_interrupt(InterruptEvent::Keypad);
+        }
+    }
+
+    pub fn schedule_keypad_event(&mut self, timestamp: usize, input: u16) {
+        self.scheduler
+            .borrow_mut()
+            .schedule_at_timestamp(GbaEvent::Keypad(KeypadEvent::SetInput { input }), timestamp);
     }
 
     pub fn run_dma(&mut self) {

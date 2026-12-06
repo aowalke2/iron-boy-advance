@@ -3,6 +3,8 @@ use ironboyadvance_common::memory::SystemMemoryAccess;
 
 use ironboyadvance_common::register_ops::RegisterOps;
 
+use crate::events::KeypadEvent;
+
 #[bitfield(u16)]
 #[derive(PartialEq, Eq)]
 struct KeyInput {
@@ -64,10 +66,6 @@ impl Keypad {
         }
     }
 
-    pub fn set_key_input(&mut self, input: u16) {
-        self.key_input = KeyInput::from_bits(input);
-    }
-
     pub fn keypad_interrupt_raised(&self) -> bool {
         if self.key_control.irq_enabled() {
             let pressed = !self.key_input.into_bits() & 0x03FF;
@@ -80,6 +78,11 @@ impl Keypad {
             };
         }
         false
+    }
+
+    pub fn handle_event(&mut self, keypad_event: KeypadEvent) {
+        let KeypadEvent::SetInput { input } = keypad_event;
+        self.key_input = KeyInput::from_bits(input);
     }
 }
 

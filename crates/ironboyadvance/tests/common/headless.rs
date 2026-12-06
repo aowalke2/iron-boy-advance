@@ -68,6 +68,15 @@ impl Headless {
         self.system.read_memory(address)
     }
 
+    pub fn read_word(&self, address: u32) -> u32 {
+        let bytes = [0, 1, 2, 3].map(|offset| self.read_memory(address + offset));
+        u32::from_le_bytes(bytes)
+    }
+
+    pub fn set_buttons(&mut self, buttons: u16) {
+        self.system.handle_pressed_buttons(buttons);
+    }
+
     pub fn serial_text(&self) -> String {
         String::from_utf8_lossy(self.system.serial_output()).into_owned()
     }

@@ -10,7 +10,7 @@ use thiserror::Error;
 use crate::{
     bios::{Bios, BiosError},
     cartridge::{Cartridge, CartridgeError},
-    events::{GbaEvent, InterruptEvent},
+    events::GbaEvent,
     system_bus::SystemBus,
     system_control::HaltMode,
 };
@@ -94,6 +94,10 @@ impl<E: ExecutionStrategy<SystemBus>> GameBoyAdvance<E> {
         }
     }
 
+    pub fn handle_pressed_buttons_at(&mut self, timestamp: usize, input: u16) {
+        self.arm7tdmi.bus_mut().schedule_keypad_event(timestamp, input);
+    }
+
     pub fn start_tracer(&mut self) {
         self.arm7tdmi.start_tracer();
     }
@@ -133,11 +137,8 @@ impl<E: ExecutionStrategy<SystemBus>> System for GameBoyAdvance<E> {
     }
 
     fn handle_pressed_buttons(&mut self, input: u16) {
-        let keypad = self.arm7tdmi.bus_mut().io_registers_mut().keypad_mut();
-        keypad.set_key_input(input);
-        if keypad.keypad_interrupt_raised() {
-            self.arm7tdmi.bus_mut().raise_interrupt(InterruptEvent::Keypad);
-        }
+        let now = self.scheduler.borrow().timestamp();
+        self.handle_pressed_buttons_at(now, input);
     }
 }
 

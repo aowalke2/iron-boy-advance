@@ -2,7 +2,6 @@ use ironboyadvance_common::scheduler::SystemEvent;
 
 use crate::dma_control::RequestType;
 
-#[allow(unused)]
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 pub enum InterruptEvent {
     LcdVBlank,
@@ -56,6 +55,11 @@ pub enum CartridgeEvent {
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
+pub enum KeypadEvent {
+    SetInput { input: u16 },
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 pub enum GbaEvent {
     Interrupt(InterruptEvent),
     Ppu(PpuEvent),
@@ -63,12 +67,13 @@ pub enum GbaEvent {
     Timer(TimerEvent),
     Dma(DmaEvent),
     Cartridge(CartridgeEvent),
+    Keypad(KeypadEvent),
 }
 
 impl SystemEvent for GbaEvent {
     fn priority(&self) -> u8 {
         match self {
-            GbaEvent::Interrupt(_) | GbaEvent::Ppu(_) | GbaEvent::Apu(_) | GbaEvent::Cartridge(_) => 0,
+            GbaEvent::Interrupt(_) | GbaEvent::Ppu(_) | GbaEvent::Apu(_) | GbaEvent::Cartridge(_) | GbaEvent::Keypad(_) => 0,
             GbaEvent::Dma(dma_event) => match dma_event {
                 DmaEvent::Activate { .. } => 0,
                 DmaEvent::Request(_) => 1,

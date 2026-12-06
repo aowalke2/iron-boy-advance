@@ -13,6 +13,10 @@ name = "gba"
 path = "tests/gba.rs"
 
 [[test]]
+name = "input"
+path = "tests/input.rs"
+
+[[test]]
 name = "self_modifying"
 path = "tests/self_modifying.rs"
 

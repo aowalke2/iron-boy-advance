@@ -23,7 +23,10 @@ disasm *args:
   ./scripts/disasm.sh {{args}}
 
 assemble-self-modifying-test:
-  ./scripts/assemble_arm.sh crates/ironboyadvance/tests/self_modifying.s crates/ironboyadvance/tests/self_modifying.bin
+  ./scripts/assemble_arm.sh crates/ironboyadvance/tests/roms/self_modifying.s crates/ironboyadvance/tests/roms/self_modifying.bin
+
+assemble-input-test:
+  ./scripts/assemble_arm.sh crates/ironboyadvance/tests/roms/input.s crates/ironboyadvance/tests/roms/input.bin
 
 # Compile one instruction and disassemble it: just dump arm 0xE0234291 [--raw]
 dump mode encoding *flags:
