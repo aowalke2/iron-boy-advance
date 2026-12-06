@@ -31,7 +31,6 @@ pub(crate) enum UserEvent {
 pub(crate) struct Application {
     config: Config,
     show_fps: bool,
-    show_logs: bool,
     jit_compilation: bool,
     fps_target: FpsTarget,
     screenshot: Option<ScreenshotNotice>,
@@ -54,7 +53,6 @@ impl Application {
     pub(crate) fn new(
         rom_path: Option<String>,
         config: Config,
-        show_logs: bool,
         proxy: EventLoopProxy<UserEvent>,
         jit_compilation: bool,
     ) -> Self {
@@ -66,7 +64,6 @@ impl Application {
         Self {
             config,
             show_fps: false,
-            show_logs,
             jit_compilation,
             fps_target: FpsTarget::Native,
             screenshot: None,
@@ -103,7 +100,6 @@ impl Application {
             rom_path.clone(),
             rom_buffer,
             &self.config,
-            self.show_logs,
             self.jit_compilation,
             self.proxy.clone(),
             self.audio_sink.take(),
@@ -176,8 +172,6 @@ impl Application {
 
     fn handle_menu_action(&mut self, action: MenuAction, event_loop: &ActiveEventLoop) {
         match action {
-            MenuAction::Settings => tracing::warn!("Settings not implemented"),
-            MenuAction::Mute => tracing::warn!("Mute not implemented"),
             MenuAction::ChangeFps(fps_target) => {
                 self.fps_target = fps_target;
                 if let Some(menu) = self.menu.as_ref() {
@@ -191,16 +185,18 @@ impl Application {
             MenuAction::Reset => self.reset(),
             MenuAction::Pause => self.toggle_pause(),
             MenuAction::Quit => event_loop.exit(),
-            MenuAction::LoadRom => tracing::warn!("LoadRom not implemented"),
-            MenuAction::LoadState => tracing::warn!("LoadState not implemented"),
-            MenuAction::SaveState => tracing::warn!("SaveState not implemented"),
             MenuAction::ShowFps => self.toggle_show_fps(),
-            MenuAction::ShowLogs => tracing::warn!("ShowLogs not implemented"),
-            MenuAction::Palettes => tracing::warn!("Palettes not implemented"),
-            MenuAction::Sprites => tracing::warn!("Sprites not implemented"),
-            MenuAction::Tiles => tracing::warn!("Tiles not implemented"),
-            MenuAction::Maps => tracing::warn!("Maps not implemented"),
-            MenuAction::AudioChannels => tracing::warn!("AudioChannels not implemented"),
+            MenuAction::Settings
+            | MenuAction::Mute
+            | MenuAction::LoadRom
+            | MenuAction::LoadState
+            | MenuAction::SaveState
+            | MenuAction::ShowLogs
+            | MenuAction::Palettes
+            | MenuAction::Sprites
+            | MenuAction::Tiles
+            | MenuAction::Maps
+            | MenuAction::AudioChannels => {}
         }
     }
 

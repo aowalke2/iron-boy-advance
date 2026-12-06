@@ -45,6 +45,7 @@ mod undefined;
 
 pub(crate) trait Instruction {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Sm83<I>);
+    #[allow(dead_code)]
     fn disassemble<I: MemoryInterface>(&self, cpu: &mut Sm83<I>) -> String;
 }
 

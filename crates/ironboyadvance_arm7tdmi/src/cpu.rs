@@ -34,7 +34,6 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
     last_instruction: Option<LastInstruction>,
     #[getset(skip)]
     bios_loaded: bool,
-    show_logs: bool,
     #[getset(get = "pub")]
     tracer: Option<Tracer>,
 }
@@ -78,7 +77,7 @@ impl<I: MemoryInterface> MemoryInterface for Arm7tdmiCpu<I> {
 }
 
 impl<I: MemoryInterface> Arm7tdmiCpu<I> {
-    pub fn new(bus: I, show_logs: bool, bios_loaded: bool) -> Self {
+    pub fn new(bus: I, bios_loaded: bool) -> Self {
         let mut cpu = Arm7tdmiCpu {
             general_registers: [0; 16],
             banked_registers_fiq: [0; 7], //r8 to r14
@@ -93,7 +92,6 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             bus,
             last_instruction: None,
             bios_loaded,
-            show_logs,
             tracer: None,
         };
 
@@ -441,7 +439,7 @@ mod tests {
             next_memory_access: 0b01,
         };
 
-        let mut cpu = Arm7tdmiCpu::new(TestBus::default(), false, false);
+        let mut cpu = Arm7tdmiCpu::new(TestBus::default(), false);
         cpu.load_state(snapshot);
         let new_snapshot = cpu.save_state();
         assert_eq!(snapshot, new_snapshot);

@@ -38,7 +38,7 @@ impl Headless {
         let rom = fs::read(&path).unwrap_or_else(|error| panic!("failed to read {path:?}: {error}"));
         let kind = detect_console(&rom).unwrap_or_else(|| panic!("unrecognized rom format: {path:?}"));
 
-        let system = boot(kind, &path.to_string_lossy(), rom, Vec::new(), TEST_UNIX_SECONDS, false, mode)
+        let system = boot(kind, &path.to_string_lossy(), rom, Vec::new(), TEST_UNIX_SECONDS, mode)
             .unwrap_or_else(|error| panic!("failed to boot {path:?}: {error}"));
 
         Headless {

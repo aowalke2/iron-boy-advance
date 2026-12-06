@@ -243,10 +243,6 @@ pub(crate) fn build_menu(proxy: EventLoopProxy<UserEvent>) -> AppMenu {
 
     let menu = Menu::with_items(&[&submenu, &file, &tools]).unwrap();
 
-    #[cfg(target_os = "windows")]
-    tracing::warn!("TODO: support windows menu");
-    #[cfg(target_os = "linux")]
-    tracing::warn!("TODO: support linux menu");
     #[cfg(target_os = "macos")]
     menu.init_for_nsapp();
 

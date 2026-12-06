@@ -1830,7 +1830,6 @@ version = "0.1.0"
 dependencies = [
  "ironboyadvance_arm7tdmi",
  "ironboyadvance_common",
- "tracing",
 ]
 
 [[package]]
@@ -1841,7 +1840,6 @@ dependencies = [
  "ironboyadvance_arm7tdmi",
  "ironboyadvance_common",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
@@ -1883,7 +1881,6 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
- "tracing",
 ]
 
 [[package]]

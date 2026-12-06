@@ -1,5 +1,4 @@
 use getset::{Getters, MutGetters, Setters};
-use tracing::debug;
 
 use crate::{
     Condition, GbMode, HaltMode, R16Memory, Register8, Register16, Register16Stack,
@@ -18,7 +17,6 @@ pub struct Sm83<I: MemoryInterface> {
     registers: Registers,
     #[getset(get = "pub", get_mut = "pub", set = "pub")]
     bus: I,
-    show_logs: bool,
     halt_mode: HaltMode,
     halt_bug: bool,
     interrupt_master_enable: bool,
@@ -65,11 +63,10 @@ impl<I: MemoryInterface> MemoryInterface for Sm83<I> {
 }
 
 impl<I: MemoryInterface> Sm83<I> {
-    pub fn new(bus: I, show_logs: bool, skip_boot: bool, mode: GbMode) -> Self {
+    pub fn new(bus: I, skip_boot: bool, mode: GbMode) -> Self {
         Self {
             registers: Registers::new(skip_boot, mode),
             bus,
-            show_logs,
             halt_mode: HaltMode::Running,
             halt_bug: false,
             interrupt_master_enable: false,
@@ -81,9 +78,6 @@ impl<I: MemoryInterface> Sm83<I> {
     pub fn cycle(&mut self) {
         let opcode = self.bus.load_8(self.registers.pc());
         let instruction = (self.lut[opcode as usize])(opcode);
-        if self.show_logs {
-            debug!("{}", instruction.disassemble(self));
-        }
         match self.halt_bug {
             true => self.halt_bug = false,
             false => self.advance_pc(),

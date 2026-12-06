@@ -8,7 +8,7 @@ use super::files::{fresh_temp_directory, remove_temp_directory};
 fn interpreter_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) -> Vec<TraceLine> {
     let directory = fresh_temp_directory();
     let path = directory.join("program.gba");
-    let mut gba = GameBoyAdvance::new(path, rom, Vec::new(), 0, false, Interpreter::new()).unwrap();
+    let mut gba = GameBoyAdvance::new(path, rom, Vec::new(), 0, Interpreter::new()).unwrap();
     gba.start_tracer();
 
     for &(timestamp, input) in button_inputs {
@@ -24,7 +24,7 @@ fn interpreter_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]
 fn jit_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) -> Vec<TraceLine> {
     let directory = fresh_temp_directory();
     let path = directory.join("program.gba");
-    let mut gba = GameBoyAdvance::new(path, rom, Vec::new(), 0, false, JitCompiler::new().unwrap()).unwrap();
+    let mut gba = GameBoyAdvance::new(path, rom, Vec::new(), 0, JitCompiler::new().unwrap()).unwrap();
     gba.start_tracer();
 
     for &(timestamp, input) in button_inputs {

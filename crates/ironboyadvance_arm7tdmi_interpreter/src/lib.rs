@@ -1,7 +1,5 @@
-use tracing::debug;
-
 use ironboyadvance_arm7tdmi::{
-    Condition, CpuAction, CpuState, Dissasemble, ExecutionStrategy,
+    Condition, CpuAction, CpuState, ExecutionStrategy,
     cpu::{Arm7tdmiCpu, LastInstruction},
     memory::MemoryInterface,
 };
@@ -57,9 +55,6 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let instruction = (self.arm_lut[lut_index as usize])(encoding);
                 cpu.set_last_instruction(Some(LastInstruction::Arm(instruction)));
 
-                if *cpu.show_logs() {
-                    debug!("{}", instruction.disassemble(cpu));
-                }
                 cpu.record_trace_line();
 
                 let condition = instruction.cond();
@@ -87,9 +82,6 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let instruction = (self.thumb_lut[lut_index as usize])(encoding as u16);
                 cpu.set_last_instruction(Some(LastInstruction::Thumb(instruction)));
 
-                if *cpu.show_logs() {
-                    debug!("{}", instruction.disassemble(cpu));
-                }
                 cpu.record_trace_line();
 
                 match instruction.execute(cpu) {

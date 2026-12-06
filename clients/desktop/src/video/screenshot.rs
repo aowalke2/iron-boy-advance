@@ -67,6 +67,5 @@ pub(crate) fn save_screenshot(
 
     std::fs::create_dir_all(SCREENSHOT_DIRECTORY)?;
     image::save_buffer(&path, &rgba_buffer, out_w, out_h, image::ColorType::Rgba8)?;
-    tracing::info!("wrote {path} ({out_w}x{out_h})");
     Ok(file_name)
 }

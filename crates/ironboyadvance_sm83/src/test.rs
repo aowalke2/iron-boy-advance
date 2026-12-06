@@ -178,7 +178,7 @@ mod tests {
             let final_state = test.final_state;
 
             let bus = TestBus::new(name.clone(), test.cycles);
-            let mut cpu = Sm83::new(bus, false, false, GbMode::Monochrome);
+            let mut cpu = Sm83::new(bus, false, GbMode::Monochrome);
 
             cpu.registers_mut().set_pc(initial_state.pc);
             cpu.registers_mut().set_sp(initial_state.sp);

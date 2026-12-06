@@ -55,7 +55,6 @@ impl<E: ExecutionStrategy<SystemBus>> GameBoyAdvance<E> {
         rom_buffer: Vec<u8>,
         bios_buffer: Vec<u8>,
         base_unix_seconds: u64,
-        show_logs: bool,
         strategy: E,
     ) -> Result<GameBoyAdvance<E>, GbaError> {
         let scheduler = Rc::new(RefCell::new(Scheduler::new()));
@@ -64,7 +63,7 @@ impl<E: ExecutionStrategy<SystemBus>> GameBoyAdvance<E> {
         let bios_loaded = bios.loaded();
 
         let gba = GameBoyAdvance {
-            arm7tdmi: Arm7tdmiCpu::new(SystemBus::new(cartridge, bios, scheduler.clone()), show_logs, bios_loaded),
+            arm7tdmi: Arm7tdmiCpu::new(SystemBus::new(cartridge, bios, scheduler.clone()), bios_loaded),
             strategy,
             scheduler,
         };

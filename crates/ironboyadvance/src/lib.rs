@@ -70,7 +70,6 @@ pub fn boot(
     rom: Vec<u8>,
     bios: Vec<u8>,
     unix_seconds: u64,
-    show_logs: bool,
     execution_mode: ExecutionMode,
 ) -> Result<Box<dyn System>, BootError> {
     match kind {
@@ -80,7 +79,6 @@ pub fn boot(
                 rom,
                 bios,
                 unix_seconds,
-                show_logs,
                 Interpreter::new(),
             )?)),
             ExecutionMode::Jit => {
@@ -91,7 +89,6 @@ pub fn boot(
                         rom,
                         bios,
                         unix_seconds,
-                        show_logs,
                         JitCompiler::new()?,
                     )?))
                 }
@@ -101,12 +98,6 @@ pub fn boot(
                 }
             }
         },
-        Console::Gb | Console::Gbc => Ok(Box::new(GameBoyColor::new(
-            kind,
-            PathBuf::from(rom_path),
-            rom,
-            bios,
-            show_logs,
-        )?)),
+        Console::Gb | Console::Gbc => Ok(Box::new(GameBoyColor::new(kind, PathBuf::from(rom_path), rom, bios)?)),
     }
 }

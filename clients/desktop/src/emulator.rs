@@ -131,7 +131,6 @@ impl Emulator {
         rom_path: String,
         rom_buffer: Vec<u8>,
         config: &Config,
-        show_logs: bool,
         jit_compilation: bool,
         proxy: EventLoopProxy<UserEvent>,
         mut audio_sink: Option<AudioSink>,
@@ -191,7 +190,6 @@ impl Emulator {
                 rom_buffer,
                 bios_buffer,
                 current_unix_seconds(),
-                show_logs,
                 execution_mode,
             ) {
                 Ok(system) => {
@@ -212,10 +210,7 @@ impl Emulator {
             'frame: loop {
                 'commands: loop {
                     match command_rx.try_recv() {
-                        Ok(EmulatorCommand::SetPaused(value)) => {
-                            paused = value;
-                            tracing::info!("emulator {}", if paused { "paused" } else { "resumed" });
-                        }
+                        Ok(EmulatorCommand::SetPaused(value)) => paused = value,
                         Ok(EmulatorCommand::SetFps(fps_target)) => {
                             is_max_fps = fps_target == FpsTarget::Max;
                             let fps = match fps_target {
@@ -226,7 +221,6 @@ impl Emulator {
                             if let Some(resampler) = resampler.as_mut() {
                                 resampler.set_speed((fps / native_fps) as f64);
                             }
-                            tracing::info!("fps target {fps_target:?}");
                         }
                         Ok(EmulatorCommand::Stop) => break 'frame,
                         Err(TryRecvError::Empty) => break 'commands,
