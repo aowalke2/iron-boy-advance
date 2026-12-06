@@ -170,7 +170,7 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             CpuState::Thumb => {
                 self.pipeline[0] = self.load_16(
                     self.general_registers[PC],
-                    MemoryAccess::Instruction | MemoryAccess::Sequential,
+                    MemoryAccess::Instruction | MemoryAccess::NonSequential,
                 );
                 self.advance_pc_thumb();
                 self.pipeline[1] = self.load_16(

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use rayon::prelude::*;
 
-use ironboyadvance_common::memory::{MemoryAccess, SystemMemoryAccess};
+use ironboyadvance_common::memory::{MemoryAccess, MemoryAccessWidth, SystemMemoryAccess};
 
 use crate::memory::MemoryInterface;
 use crate::{
@@ -23,7 +23,7 @@ enum TransactionKind {
     Write,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 enum Size {
     Byte = 1,
@@ -63,6 +63,7 @@ struct State {
     cpsr: u32,
     spsr: [u32; 5],
     pipeline: [u32; 2],
+    access: u32,
 }
 
 #[derive(Debug)]
@@ -75,7 +76,7 @@ struct Test {
 }
 
 #[allow(unused)]
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct TestBus {
     data: HashMap<u32, u8>,
     base_address: u32,
@@ -84,56 +85,79 @@ pub struct TestBus {
 }
 
 impl TestBus {
-    fn take_read_transaction(&mut self, access_pattern: u8) -> Transaction {
+    fn take_read_transaction(&mut self, address: u32, access_pattern: u8, width: MemoryAccessWidth) -> Transaction {
         let kind = match MemoryAccess::Instruction.is_set(access_pattern) {
             true => TransactionKind::InstructionRead,
             false => TransactionKind::GeneralRead,
         };
-
-        let index = self
-            .transactions
-            .iter()
-            .position(|t| t.kind == kind)
-            .expect("No transaction found");
-        self.transactions.remove(index).unwrap()
+        let transaction = self.transactions.pop_front().unwrap();
+        assert_eq!(kind, transaction.kind, "kind, opcode {:#010x}", self.opcode);
+        let address = match (kind, width) {
+            (TransactionKind::InstructionRead, MemoryAccessWidth::HalfWord) => address & !1,
+            (TransactionKind::InstructionRead, MemoryAccessWidth::Word) => address & !3,
+            _ => address,
+        };
+        assert_eq!(address, transaction.addr, "address, opcode {:#010x}", self.opcode);
+        match width {
+            MemoryAccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
+            MemoryAccessWidth::HalfWord => {
+                assert_eq!(transaction.size, Size::HalfWord, "size, opcode {:#010x}", self.opcode)
+            }
+            MemoryAccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
+        }
+        assert_eq!(access_pattern, transaction.access, "access, opcode {:#010x}", self.opcode);
+        transaction
     }
 
-    fn take_write_transaction(&mut self) -> Transaction {
-        let index = self
-            .transactions
-            .iter()
-            .position(|t| t.kind == TransactionKind::Write)
-            .expect("No transaction found");
-        self.transactions.remove(index).unwrap()
+    fn take_write_transaction(
+        &mut self,
+        address: u32,
+        value: u32,
+        access_pattern: u8,
+        width: MemoryAccessWidth,
+    ) -> Transaction {
+        let transaction = self.transactions.pop_front().unwrap();
+        assert_eq!(TransactionKind::Write, transaction.kind, "kind, opcode {:#010x}", self.opcode);
+        assert_eq!(address, transaction.addr, "address, opcode {:#010x}", self.opcode);
+        assert_eq!(value, transaction.data, "data, opcode {:#010x}", self.opcode);
+        match width {
+            MemoryAccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
+            MemoryAccessWidth::HalfWord => {
+                assert_eq!(transaction.size, Size::HalfWord, "size, opcode {:#010x}", self.opcode)
+            }
+            MemoryAccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
+        }
+        assert_eq!(access_pattern, transaction.access, "access, opcode {:#010x}", self.opcode);
+        transaction
     }
 }
 
 impl MemoryInterface for TestBus {
-    fn load_8(&mut self, _address: u32, access_pattern: u8) -> u32 {
-        self.take_read_transaction(access_pattern).data
+    fn load_8(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.take_read_transaction(address, access_pattern, MemoryAccessWidth::Byte)
+            .data
     }
 
-    fn load_16(&mut self, _address: u32, access_pattern: u8) -> u32 {
-        self.take_read_transaction(access_pattern).data
+    fn load_16(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.take_read_transaction(address, access_pattern, MemoryAccessWidth::HalfWord)
+            .data
     }
 
-    fn load_32(&mut self, _address: u32, access_pattern: u8) -> u32 {
-        self.take_read_transaction(access_pattern).data
+    fn load_32(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.take_read_transaction(address, access_pattern, MemoryAccessWidth::Word)
+            .data
     }
 
-    fn store_8(&mut self, _address: u32, value: u8, _access_pattern: u8) {
-        let transaction = self.take_write_transaction();
-        assert_eq!(value, transaction.data as u8);
+    fn store_8(&mut self, address: u32, value: u8, access_pattern: u8) {
+        self.take_write_transaction(address, value as u32, access_pattern, MemoryAccessWidth::Byte);
     }
 
-    fn store_16(&mut self, _address: u32, value: u16, _access_pattern: u8) {
-        let transaction = self.take_write_transaction();
-        assert_eq!(value, transaction.data as u16);
+    fn store_16(&mut self, address: u32, value: u16, access_pattern: u8) {
+        self.take_write_transaction(address, value as u32, access_pattern, MemoryAccessWidth::HalfWord);
     }
 
-    fn store_32(&mut self, _address: u32, value: u32, _access_pattern: u8) {
-        let transaction = self.take_write_transaction();
-        assert_eq!(value, transaction.data);
+    fn store_32(&mut self, address: u32, value: u32, access_pattern: u8) {
+        self.take_write_transaction(address, value, access_pattern, MemoryAccessWidth::Word);
     }
 
     fn idle_cycle(&mut self) {}
@@ -191,6 +215,7 @@ fn parse_state(bytes: &[u8], ptr: usize) -> (State, usize) {
         cpsr: v[31],
         spsr: v[32..37].try_into().unwrap(),
         pipeline: v[37..39].try_into().unwrap(),
+        access: v[39],
     };
     (state, full_size)
 }
@@ -244,6 +269,7 @@ fn parse_bin_file(path: &PathBuf) -> Result<Vec<Test>, String> {
         ptr += 4;
         let (initial_state, size) = parse_state(&bytes, ptr);
         ptr += size;
+        let opcode = initial_state.pipeline[0];
         let (final_state, size) = parse_state(&bytes, ptr);
         ptr += size;
         let (transactions, size) = parse_transactions(&bytes, ptr);
@@ -255,7 +281,7 @@ fn parse_bin_file(path: &PathBuf) -> Result<Vec<Test>, String> {
             initial_state,
             final_state,
             transactions,
-            opcode: 0,
+            opcode,
             base_addr: [base_addr],
         });
     }
@@ -272,6 +298,7 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
     let mut cpu = Arm7tdmiCpu::new(TestBus::default(), true);
 
     for test in tests {
+        let opcode = test.opcode;
         let test_bus = TestBus::new(test.base_addr[0], test.opcode, test.transactions);
         cpu.set_bus(test_bus);
 
@@ -287,21 +314,49 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
         cpu.set_cpsr(ProgramStatusRegister::from_bits_with_defaults(initial_state.cpsr));
         cpu.set_spsrs(initial_state.spsr.map(ProgramStatusRegister::from_bits_with_defaults));
         cpu.set_pipeline(initial_state.pipeline);
+        cpu.set_next_memory_access(initial_state.access as u8);
 
         block_cache_flush(strategy);
         strategy.cycle(&mut cpu);
 
-        assert_eq!(cpu.general_registers(), &final_state.r);
-        assert_eq!(cpu.banked_registers_fiq(), &final_state.r_fiq);
-        assert_eq!(cpu.banked_registers_svc(), &final_state.r_svc);
-        assert_eq!(cpu.banked_registers_abt(), &final_state.r_abt);
-        assert_eq!(cpu.banked_registers_irq(), &final_state.r_irq);
-        assert_eq!(cpu.banked_registers_und(), &final_state.r_und);
+        assert_eq!(cpu.general_registers(), &final_state.r, "registers, opcode {:#010x}", opcode);
+        assert_eq!(
+            cpu.banked_registers_fiq(),
+            &final_state.r_fiq,
+            "fiq registers, opcode {:#010x}",
+            opcode
+        );
+        assert_eq!(
+            cpu.banked_registers_svc(),
+            &final_state.r_svc,
+            "svc registers, opcode {:#010x}",
+            opcode
+        );
+        assert_eq!(
+            cpu.banked_registers_abt(),
+            &final_state.r_abt,
+            "abt registers, opcode {:#010x}",
+            opcode
+        );
+        assert_eq!(
+            cpu.banked_registers_irq(),
+            &final_state.r_irq,
+            "irq registers, opcode {:#010x}",
+            opcode
+        );
+        assert_eq!(
+            cpu.banked_registers_und(),
+            &final_state.r_und,
+            "und registers, opcode {:#010x}",
+            opcode
+        );
         assert_eq!(
             cpu.spsrs().map(|x| x.into_bits()),
             final_state
                 .spsr
-                .map(|x| ProgramStatusRegister::from_bits_with_defaults(x).into_bits())
+                .map(|x| ProgramStatusRegister::from_bits_with_defaults(x).into_bits()),
+            "spsrs, opcode {:#010x}",
+            opcode
         );
 
         let expected = ProgramStatusRegister::from_bits_with_defaults(final_state.cpsr);
@@ -319,9 +374,15 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
         if is_mutliply {
             actual.set_carry(expected.carry());
         }
-        assert_eq!(expected.into_bits(), actual.into_bits());
+        assert_eq!(expected.into_bits(), actual.into_bits(), "cpsr, opcode {:#010x}", opcode);
 
-        assert_eq!(cpu.pipeline(), &final_state.pipeline);
+        assert_eq!(cpu.pipeline(), &final_state.pipeline, "pipeline, opcode {:#010x}", opcode);
+
+        assert!(
+            cpu.bus().transactions.is_empty(),
+            "leftover transactions, opcode {:#010x}",
+            opcode
+        )
     }
 
     Ok(())
