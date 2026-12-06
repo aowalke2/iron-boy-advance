@@ -1,6 +1,6 @@
 use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, memory::MemoryInterface, thumb::AddSubtract};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
 
@@ -57,7 +57,7 @@ impl Compile for AddSubtract {
         emit_call(assembler, guest::set_register::<I> as *const ());
         emit_action(
             assembler,
-            CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
+            CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential),
         );
     }
 

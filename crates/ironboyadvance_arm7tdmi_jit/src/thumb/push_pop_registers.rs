@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::PushPopRegisters,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, guest};
 
@@ -26,7 +26,7 @@ impl Compile for PushPopRegisters {
             ; mov w20, w0
         }
 
-        let mut memory_access = MemoryAccess::NonSequential;
+        let mut access_pattern = AccessPattern::NonSequential;
         match self.load() {
             true => {
                 if register_list.is_empty() && !store_lr_load_pc {
@@ -34,7 +34,7 @@ impl Compile for PushPopRegisters {
                         ; .arch aarch64
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w2, #memory_access as u32
+                        ; mov w2, #access_pattern as u32
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
                     dynasm! { assembler
@@ -64,7 +64,7 @@ impl Compile for PushPopRegisters {
                         ; .arch aarch64
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w2, #memory_access as u32
+                        ; mov w2, #access_pattern as u32
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
                     dynasm! { assembler
@@ -78,7 +78,7 @@ impl Compile for PushPopRegisters {
                         ; .arch aarch64
                         ; add w20, w20, #4
                     }
-                    memory_access = MemoryAccess::Sequential;
+                    access_pattern = AccessPattern::Sequential;
                 }
 
                 if store_lr_load_pc {
@@ -86,7 +86,7 @@ impl Compile for PushPopRegisters {
                         ; .arch aarch64
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w2, #memory_access as u32
+                        ; mov w2, #access_pattern as u32
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
                     dynasm! { assembler
@@ -150,12 +150,12 @@ impl Compile for PushPopRegisters {
                         ; add w2, w0, #2
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w3, #memory_access as u32
+                        ; mov w3, #access_pattern as u32
                     }
                     emit_call(assembler, guest::store_32::<I> as *const ());
                     emit_action(
                         assembler,
-                        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+                        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
                     );
                     return;
                 }
@@ -185,14 +185,14 @@ impl Compile for PushPopRegisters {
                         ; mov w2, w0
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w3, #memory_access as u32
+                        ; mov w3, #access_pattern as u32
                     }
                     emit_call(assembler, guest::store_32::<I> as *const ());
                     dynasm! { assembler
                         ; .arch aarch64
                         ; add w20, w20, #4
                     }
-                    memory_access = MemoryAccess::Sequential;
+                    access_pattern = AccessPattern::Sequential;
                 }
 
                 if store_lr_load_pc {
@@ -207,7 +207,7 @@ impl Compile for PushPopRegisters {
                         ; mov w2, w0
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w3, #memory_access as u32
+                        ; mov w3, #access_pattern as u32
                     }
                     emit_call(assembler, guest::store_32::<I> as *const ());
                 }
@@ -216,7 +216,7 @@ impl Compile for PushPopRegisters {
 
         emit_action(
             assembler,
-            CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+            CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
         );
     }
 

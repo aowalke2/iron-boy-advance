@@ -6,7 +6,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::MoveShiftedRegister,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for MoveShiftedRegister {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -28,6 +28,6 @@ impl Execute for MoveShiftedRegister {
         cpu.cpsr_mut().set_carry(carry);
 
         cpu.set_register(rd, result);
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential)
     }
 }

@@ -1,6 +1,6 @@
 use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, cpu::SP, memory::MemoryInterface, thumb::SpRelativeLoadStore};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
 
@@ -64,7 +64,7 @@ impl Compile for SpRelativeLoadStore {
 
         emit_action(
             assembler,
-            CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+            CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
         );
     }
 

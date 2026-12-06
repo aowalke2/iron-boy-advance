@@ -1,6 +1,6 @@
 use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, cpu::PC, memory::MemoryInterface, thumb::PcRelativeLoad};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, guest};
 
@@ -37,7 +37,7 @@ impl Compile for PcRelativeLoad {
         emit_call(assembler, guest::idle_cycle::<I> as *const ());
         emit_action(
             assembler,
-            CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+            CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
         );
     }
 

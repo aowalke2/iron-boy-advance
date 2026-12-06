@@ -7,13 +7,13 @@ use ironboyadvance_arm7tdmi::{
     cpu::{Arm7tdmiCpu, PC},
     memory::MemoryInterface,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for DataProcessing {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
         use DataProcessingOpcode::*;
 
-        let mut cpu_action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential);
+        let mut cpu_action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential);
         let rn = self.rn() as usize;
         let mut operand1 = cpu.register(rn);
         let mut carry = cpu.cpsr().carry();
@@ -37,7 +37,7 @@ impl Execute for DataProcessing {
                         if rm == PC {
                             rm_value += 4;
                         }
-                        cpu_action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                        cpu_action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
                         cpu.idle_cycle();
                         cpu.register(self.rs() as usize) & 0xFF
                     }

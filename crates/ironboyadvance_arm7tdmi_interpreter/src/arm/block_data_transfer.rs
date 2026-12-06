@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
     cpu::{Arm7tdmiCpu, PC},
     memory::MemoryInterface,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for BlockDataTransfer {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -38,8 +38,8 @@ impl Execute for BlockDataTransfer {
         }
 
         let write_back = self.write_back();
-        let mut memory_access = MemoryAccess::NonSequential;
-        let mut action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+        let mut access_pattern = AccessPattern::NonSequential;
+        let mut action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
         let mut flush = false;
         match load {
             true => {
@@ -48,7 +48,7 @@ impl Execute for BlockDataTransfer {
                         address = address.wrapping_add(4);
                     }
 
-                    let value = cpu.load_32(address, memory_access as u8);
+                    let value = cpu.load_32(address, access_pattern as u8);
                     if write_back && i == 0 {
                         if rn == PC && !transfer_pc {
                             flush = true;
@@ -61,7 +61,7 @@ impl Execute for BlockDataTransfer {
                         address = address.wrapping_add(4)
                     }
 
-                    memory_access = MemoryAccess::Sequential;
+                    access_pattern = AccessPattern::Sequential;
                 }
 
                 cpu.idle_cycle();
@@ -88,7 +88,7 @@ impl Execute for BlockDataTransfer {
                         }
                     }
 
-                    cpu.store_32(address, value, memory_access as u8);
+                    cpu.store_32(address, value, access_pattern as u8);
                     if write_back && i == 0 {
                         if rn == PC {
                             flush = true;
@@ -100,7 +100,7 @@ impl Execute for BlockDataTransfer {
                         address = address.wrapping_add(4)
                     }
 
-                    memory_access = MemoryAccess::Sequential;
+                    access_pattern = AccessPattern::Sequential;
                 }
             }
         }

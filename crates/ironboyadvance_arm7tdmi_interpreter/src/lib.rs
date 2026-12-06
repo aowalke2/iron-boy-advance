@@ -3,7 +3,7 @@ use ironboyadvance_arm7tdmi::{
     cpu::{Arm7tdmiCpu, LastInstruction},
     memory::MemoryInterface,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{
     arm::{ArmInstructionFactory, generate_arm_lut},
@@ -47,8 +47,8 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
             CpuState::Arm => {
                 let pipeline = *cpu.pipeline();
                 let encoding = pipeline[0];
-                let next_memory_access = *cpu.next_memory_access();
-                let next = cpu.load_32(pc, next_memory_access);
+                let next_access_pattern = *cpu.next_access_pattern();
+                let next = cpu.load_32(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let lut_index = ((encoding >> 16) & 0x0FF0) | ((encoding >> 4) & 0x000F);
@@ -60,13 +60,13 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let condition = instruction.cond();
                 if condition != Condition::AL && !cpu.is_condition_met(condition) {
                     cpu.advance_pc_arm();
-                    cpu.set_next_memory_access(MemoryAccess::Instruction | MemoryAccess::Sequential);
+                    cpu.set_next_access_pattern(AccessPattern::Instruction | AccessPattern::Sequential);
                     return;
                 }
                 match instruction.execute(cpu) {
-                    CpuAction::Advance(memory_access) => {
+                    CpuAction::Advance(access_pattern) => {
                         cpu.advance_pc_arm();
-                        cpu.set_next_memory_access(memory_access);
+                        cpu.set_next_access_pattern(access_pattern);
                     }
                     CpuAction::PipelineFlush => {}
                 };
@@ -74,8 +74,8 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
             CpuState::Thumb => {
                 let pipeline = *cpu.pipeline();
                 let encoding = pipeline[0];
-                let next_memory_access = *cpu.next_memory_access();
-                let next = cpu.load_16(pc, next_memory_access);
+                let next_access_pattern = *cpu.next_access_pattern();
+                let next = cpu.load_16(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let lut_index = encoding as u16 >> 6;
@@ -85,9 +85,9 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 cpu.record_trace_line(encoding);
 
                 match instruction.execute(cpu) {
-                    CpuAction::Advance(memory_access) => {
+                    CpuAction::Advance(access_pattern) => {
                         cpu.advance_pc_thumb();
-                        cpu.set_next_memory_access(memory_access);
+                        cpu.set_next_access_pattern(access_pattern);
                     }
                     CpuAction::PipelineFlush => {}
                 };

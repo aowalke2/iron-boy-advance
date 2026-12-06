@@ -1,6 +1,6 @@
 use crate::Execute;
 use ironboyadvance_arm7tdmi::{CpuAction, cpu::Arm7tdmiCpu, memory::MemoryInterface, thumb::LoadStoreImmediateOffset};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for LoadStoreImmediateOffset {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -14,24 +14,24 @@ impl Execute for LoadStoreImmediateOffset {
         match (load, byte) {
             (false, false) => {
                 let value = cpu.register(rd);
-                cpu.store_32(address, value, MemoryAccess::NonSequential as u8);
+                cpu.store_32(address, value, AccessPattern::NonSequential as u8);
             }
             (false, true) => {
                 let value = cpu.register(rd);
-                cpu.store_8(address, value as u8, MemoryAccess::NonSequential as u8);
+                cpu.store_8(address, value as u8, AccessPattern::NonSequential as u8);
             }
             (true, false) => {
-                let value = cpu.load_rotated_32(address, MemoryAccess::NonSequential as u8);
+                let value = cpu.load_rotated_32(address, AccessPattern::NonSequential as u8);
                 cpu.set_register(rd, value);
                 cpu.idle_cycle();
             }
             (true, true) => {
-                let value = cpu.load_8(address, MemoryAccess::NonSequential as u8);
+                let value = cpu.load_8(address, AccessPattern::NonSequential as u8);
                 cpu.set_register(rd, value);
                 cpu.idle_cycle();
             }
         }
 
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential)
     }
 }

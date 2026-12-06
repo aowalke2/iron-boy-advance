@@ -1,5 +1,5 @@
 use getset::{Getters, MutGetters, Setters};
-use ironboyadvance_common::{memory::MemoryAccess, save_state::SaveState};
+use ironboyadvance_common::{memory::AccessPattern, save_state::SaveState};
 
 use crate::{Condition, Exception, arm::ArmInstruction, memory::MemoryInterface, thumb::ThumbInstruction, trace::Tracer};
 
@@ -28,7 +28,7 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
     #[getset(get_mut = "pub")]
     cpsr: ProgramStatusRegister,
     pipeline: [u32; 2],
-    next_memory_access: u8,
+    next_access_pattern: u8,
     #[getset(get = "pub", get_mut = "pub", set = "pub")]
     bus: I,
     last_instruction: Option<LastInstruction>,
@@ -39,28 +39,28 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
 }
 
 impl<I: MemoryInterface> MemoryInterface for Arm7tdmiCpu<I> {
-    fn load_8(&mut self, address: u32, access: u8) -> u32 {
-        self.bus.load_8(address, access)
+    fn load_8(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.bus.load_8(address, access_pattern)
     }
 
-    fn load_16(&mut self, address: u32, access: u8) -> u32 {
-        self.bus.load_16(address, access)
+    fn load_16(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.bus.load_16(address, access_pattern)
     }
 
-    fn load_32(&mut self, address: u32, access: u8) -> u32 {
-        self.bus.load_32(address, access)
+    fn load_32(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.bus.load_32(address, access_pattern)
     }
 
-    fn store_8(&mut self, address: u32, value: u8, access: u8) {
-        self.bus.store_8(address, value, access);
+    fn store_8(&mut self, address: u32, value: u8, access_pattern: u8) {
+        self.bus.store_8(address, value, access_pattern);
     }
 
-    fn store_16(&mut self, address: u32, value: u16, access: u8) {
-        self.bus.store_16(address, value, access);
+    fn store_16(&mut self, address: u32, value: u16, access_pattern: u8) {
+        self.bus.store_16(address, value, access_pattern);
     }
 
-    fn store_32(&mut self, address: u32, value: u32, access: u8) {
-        self.bus.store_32(address, value, access);
+    fn store_32(&mut self, address: u32, value: u32, access_pattern: u8) {
+        self.bus.store_32(address, value, access_pattern);
     }
 
     fn idle_cycle(&mut self) {
@@ -88,7 +88,7 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             spsrs: [ProgramStatusRegister::from_bits_with_defaults(0x13); 5],
             cpsr: ProgramStatusRegister::from_bits_with_defaults(0x13),
             pipeline: [0; 2],
-            next_memory_access: MemoryAccess::Instruction | MemoryAccess::NonSequential,
+            next_access_pattern: AccessPattern::Instruction | AccessPattern::NonSequential,
             bus,
             last_instruction: None,
             bios_loaded,
@@ -157,28 +157,28 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             CpuState::Arm => {
                 self.pipeline[0] = self.load_32(
                     self.general_registers[PC],
-                    MemoryAccess::Instruction | MemoryAccess::NonSequential,
+                    AccessPattern::Instruction | AccessPattern::NonSequential,
                 );
                 self.advance_pc_arm();
                 self.pipeline[1] = self.load_32(
                     self.general_registers[PC],
-                    MemoryAccess::Instruction | MemoryAccess::Sequential,
+                    AccessPattern::Instruction | AccessPattern::Sequential,
                 );
                 self.advance_pc_arm();
-                self.next_memory_access = MemoryAccess::Instruction | MemoryAccess::Sequential;
+                self.next_access_pattern = AccessPattern::Instruction | AccessPattern::Sequential;
             }
             CpuState::Thumb => {
                 self.pipeline[0] = self.load_16(
                     self.general_registers[PC],
-                    MemoryAccess::Instruction | MemoryAccess::NonSequential,
+                    AccessPattern::Instruction | AccessPattern::NonSequential,
                 );
                 self.advance_pc_thumb();
                 self.pipeline[1] = self.load_16(
                     self.general_registers[PC],
-                    MemoryAccess::Instruction | MemoryAccess::Sequential,
+                    AccessPattern::Instruction | AccessPattern::Sequential,
                 );
                 self.advance_pc_thumb();
-                self.next_memory_access = MemoryAccess::Instruction | MemoryAccess::Sequential;
+                self.next_access_pattern = AccessPattern::Instruction | AccessPattern::Sequential;
             }
         }
     }
@@ -367,7 +367,7 @@ pub struct CpuSnapshot {
     spsrs: [u32; 5],
     cpsr: u32,
     pipeline: [u32; 2],
-    next_memory_access: u8,
+    next_access_pattern: u8,
 }
 
 impl<I: MemoryInterface> SaveState for Arm7tdmiCpu<I> {
@@ -384,7 +384,7 @@ impl<I: MemoryInterface> SaveState for Arm7tdmiCpu<I> {
             spsrs: self.spsrs.map(|spsr| spsr.into_bits()),
             cpsr: self.cpsr.into_bits(),
             pipeline: self.pipeline,
-            next_memory_access: self.next_memory_access,
+            next_access_pattern: self.next_access_pattern,
         }
     }
 
@@ -399,7 +399,7 @@ impl<I: MemoryInterface> SaveState for Arm7tdmiCpu<I> {
             spsrs,
             cpsr,
             pipeline,
-            next_memory_access,
+            next_access_pattern,
         } = snapshot;
 
         self.general_registers = general_registers;
@@ -411,7 +411,7 @@ impl<I: MemoryInterface> SaveState for Arm7tdmiCpu<I> {
         self.spsrs = spsrs.map(ProgramStatusRegister::from_bits_with_defaults);
         self.cpsr = ProgramStatusRegister::from_bits_with_defaults(cpsr);
         self.pipeline = pipeline;
-        self.next_memory_access = next_memory_access;
+        self.next_access_pattern = next_access_pattern;
     }
 }
 
@@ -436,7 +436,7 @@ mod tests {
             spsrs: [0x80000010, 0x40000032, 0x2000009F, 0x10000057, 0x9000007B],
             cpsr: 0xF00000D1,
             pipeline: [0x700, 0x701],
-            next_memory_access: 0b01,
+            next_access_pattern: 0b01,
         };
 
         let mut cpu = Arm7tdmiCpu::new(TestBus::default(), false);

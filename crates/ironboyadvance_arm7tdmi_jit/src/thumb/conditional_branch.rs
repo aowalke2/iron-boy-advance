@@ -1,6 +1,6 @@
 use dynasmrt::{Assembler, DynasmApi, DynasmLabelApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, memory::MemoryInterface, thumb::ConditionalBranch};
-use ironboyadvance_common::{bits::SignExtend, memory::MemoryAccess};
+use ironboyadvance_common::{bits::SignExtend, memory::AccessPattern};
 
 use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
 
@@ -21,7 +21,7 @@ impl Compile for ConditionalBranch {
         }
         emit_action(
             assembler,
-            CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
+            CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential),
         );
 
         dynasm! { assembler

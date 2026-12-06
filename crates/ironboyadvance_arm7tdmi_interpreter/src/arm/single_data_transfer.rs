@@ -6,7 +6,7 @@ use ironboyadvance_arm7tdmi::{
     cpu::{Arm7tdmiCpu, PC},
     memory::MemoryInterface,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for SingleDataTransfer {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -45,8 +45,8 @@ impl Execute for SingleDataTransfer {
         match load {
             true => {
                 let value = match byte {
-                    true => cpu.load_8(address, MemoryAccess::NonSequential as u8),
-                    false => cpu.load_rotated_32(address, MemoryAccess::NonSequential as u8),
+                    true => cpu.load_8(address, AccessPattern::NonSequential as u8),
+                    false => cpu.load_rotated_32(address, AccessPattern::NonSequential as u8),
                 };
                 if updates_base {
                     flush = rn != rd && rn == PC;
@@ -61,8 +61,8 @@ impl Execute for SingleDataTransfer {
                     value += 4;
                 }
                 match byte {
-                    true => cpu.store_8(address, value as u8, MemoryAccess::NonSequential as u8),
-                    false => cpu.store_32(address, value, MemoryAccess::NonSequential as u8),
+                    true => cpu.store_8(address, value as u8, AccessPattern::NonSequential as u8),
+                    false => cpu.store_32(address, value, AccessPattern::NonSequential as u8),
                 };
                 if updates_base {
                     flush = rn == PC;
@@ -76,7 +76,7 @@ impl Execute for SingleDataTransfer {
                 cpu.pipeline_flush();
                 CpuAction::PipelineFlush
             }
-            false => CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+            false => CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
         }
     }
 }

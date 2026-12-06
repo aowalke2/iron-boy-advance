@@ -4,7 +4,7 @@ use getset::{Getters, MutGetters};
 use ironboyadvance_arm7tdmi::{CpuState, memory::MemoryInterface};
 use ironboyadvance_arm7tdmi_jit::JitInterface;
 use ironboyadvance_common::{
-    memory::{MemoryAccess, MemoryAccessWidth, SystemMemoryAccess},
+    memory::{AccessPattern, AccessWidth, SystemMemoryAccess},
     scheduler::Scheduler,
 };
 use tracing::debug;
@@ -61,69 +61,69 @@ pub struct SystemBus {
     cartridge: Cartridge,
     scheduler: Rc<RefCell<Scheduler<GbaEvent>>>,
     last_instruction_fetch: LastInstructionFetch,
-    last_memory_access: u8,
+    last_access_pattern: u8,
     dma_open_bus_value: u32,
 }
 
 impl MemoryInterface for SystemBus {
-    fn load_8(&mut self, address: u32, access: u8) -> u32 {
-        self.cycle(address, access, MemoryAccessWidth::Byte);
+    fn load_8(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.cycle(address, access_pattern, AccessWidth::Byte);
         let value = self.read_8(address) as u32;
-        self.latch_dma_open_bus(access, value);
+        self.latch_dma_open_bus(access_pattern, value);
         value
     }
 
-    fn load_16(&mut self, address: u32, access: u8) -> u32 {
-        if MemoryAccess::Instruction.is_set(access) {
+    fn load_16(&mut self, address: u32, access_pattern: u8) -> u32 {
+        if AccessPattern::Instruction.is_set(access_pattern) {
             self.last_instruction_fetch.pc = address;
         }
 
-        self.cycle(address, access, MemoryAccessWidth::HalfWord);
+        self.cycle(address, access_pattern, AccessWidth::HalfWord);
         let value = self.read_16(address) as u32;
 
-        if MemoryAccess::Instruction.is_set(access) {
+        if AccessPattern::Instruction.is_set(access_pattern) {
             self.last_instruction_fetch.cpu_state = CpuState::Thumb;
             self.last_instruction_fetch.pipeline = [self.last_instruction_fetch.pipeline[1], value];
         }
 
-        self.latch_dma_open_bus(access, (value << 16) | value);
+        self.latch_dma_open_bus(access_pattern, (value << 16) | value);
         value
     }
 
-    fn load_32(&mut self, address: u32, access: u8) -> u32 {
-        if MemoryAccess::Instruction.is_set(access) {
+    fn load_32(&mut self, address: u32, access_pattern: u8) -> u32 {
+        if AccessPattern::Instruction.is_set(access_pattern) {
             self.last_instruction_fetch.pc = address;
         }
 
-        self.cycle(address, access, MemoryAccessWidth::Word);
+        self.cycle(address, access_pattern, AccessWidth::Word);
         let value = self.read_32(address);
 
-        if MemoryAccess::Instruction.is_set(access) {
+        if AccessPattern::Instruction.is_set(access_pattern) {
             self.last_instruction_fetch.cpu_state = CpuState::Arm;
             self.last_instruction_fetch.pipeline = [self.last_instruction_fetch.pipeline[1], value];
         }
 
-        self.latch_dma_open_bus(access, value);
+        self.latch_dma_open_bus(access_pattern, value);
         value
     }
 
-    fn store_8(&mut self, address: u32, value: u8, access: u8) {
-        self.cycle(address, access, MemoryAccessWidth::Byte);
+    fn store_8(&mut self, address: u32, value: u8, access_pattern: u8) {
+        self.cycle(address, access_pattern, AccessWidth::Byte);
         self.write_8(address, value);
-        self.latch_dma_open_bus(access, u32::from(value));
+        self.latch_dma_open_bus(access_pattern, u32::from(value));
     }
 
-    fn store_16(&mut self, address: u32, value: u16, access: u8) {
-        self.cycle(address, access, MemoryAccessWidth::HalfWord);
+    fn store_16(&mut self, address: u32, value: u16, access_pattern: u8) {
+        self.cycle(address, access_pattern, AccessWidth::HalfWord);
         self.write_16(address, value);
         let value = u32::from(value);
-        self.latch_dma_open_bus(access, (value << 16) | value);
+        self.latch_dma_open_bus(access_pattern, (value << 16) | value);
     }
 
-    fn store_32(&mut self, address: u32, value: u32, access: u8) {
-        self.cycle(address, access, MemoryAccessWidth::Word);
+    fn store_32(&mut self, address: u32, value: u32, access_pattern: u8) {
+        self.cycle(address, access_pattern, AccessWidth::Word);
         self.write_32(address, value);
-        self.latch_dma_open_bus(access, value);
+        self.latch_dma_open_bus(access_pattern, value);
     }
 
     fn idle_cycle(&mut self) {
@@ -145,7 +145,7 @@ impl MemoryInterface for SystemBus {
 
 impl JitInterface for SystemBus {
     fn peek_16(&mut self, address: u32) -> Option<u32> {
-        let address = self.align(address, MemoryAccessWidth::HalfWord);
+        let address = self.align(address, AccessWidth::HalfWord);
         match address & 0xFF000000 {
             BIOS_BASE => self.bios.peek_16(address),
             WRAM_BOARD_BASE | WRAM_CHIP_BASE => Some(self.memory.read_16(address) as u32),
@@ -157,7 +157,7 @@ impl JitInterface for SystemBus {
     }
 
     fn peek_32(&mut self, address: u32) -> Option<u32> {
-        let address = self.align(address, MemoryAccessWidth::Word);
+        let address = self.align(address, AccessWidth::Word);
         match address & 0xFF000000 {
             BIOS_BASE => self.bios.peek_32(address),
             WRAM_BOARD_BASE | WRAM_CHIP_BASE => Some(self.memory.read_32(address)),
@@ -199,13 +199,13 @@ impl SystemMemoryAccess for SystemBus {
             }
             _ => {
                 debug!("Unused Read from {:08X}", address);
-                self.open_bus_read(address, MemoryAccessWidth::Byte) as u8
+                self.open_bus_read(address, AccessWidth::Byte) as u8
             }
         }
     }
 
     fn read_16(&self, address: u32) -> u16 {
-        let address = self.align(address, MemoryAccessWidth::HalfWord);
+        let address = self.align(address, AccessWidth::HalfWord);
         match address & 0xFF000000 {
             BIOS_BASE => self.bios.read_16(address),
             WRAM_BOARD_BASE | WRAM_CHIP_BASE => self.memory.read_16(address),
@@ -215,13 +215,13 @@ impl SystemMemoryAccess for SystemBus {
             }
             _ => {
                 debug!("Unused Read from {:08X}", address);
-                self.open_bus_read(address, MemoryAccessWidth::HalfWord) as u16
+                self.open_bus_read(address, AccessWidth::HalfWord) as u16
             }
         }
     }
 
     fn read_32(&self, address: u32) -> u32 {
-        let address = self.align(address, MemoryAccessWidth::Word);
+        let address = self.align(address, AccessWidth::Word);
         match address & 0xFF000000 {
             BIOS_BASE => self.bios.read_32(address),
             WRAM_BOARD_BASE | WRAM_CHIP_BASE => self.memory.read_32(address),
@@ -231,7 +231,7 @@ impl SystemMemoryAccess for SystemBus {
             }
             _ => {
                 debug!("Unused Read from {:08X}", address);
-                self.open_bus_read(address, MemoryAccessWidth::Word)
+                self.open_bus_read(address, AccessWidth::Word)
             }
         }
     }
@@ -249,7 +249,7 @@ impl SystemMemoryAccess for SystemBus {
     }
 
     fn write_16(&mut self, address: u32, value: u16) {
-        let address = self.align(address, MemoryAccessWidth::HalfWord);
+        let address = self.align(address, AccessWidth::HalfWord);
         match address & 0xFF000000 {
             BIOS_BASE => self.bios.write_16(address, value),
             WRAM_BOARD_BASE | WRAM_CHIP_BASE => self.memory.write_16(address, value),
@@ -262,7 +262,7 @@ impl SystemMemoryAccess for SystemBus {
     }
 
     fn write_32(&mut self, address: u32, value: u32) {
-        let address = self.align(address, MemoryAccessWidth::Word);
+        let address = self.align(address, AccessWidth::Word);
         match address & 0xFF000000 {
             BIOS_BASE => self.bios.write_32(address, value),
             WRAM_BOARD_BASE | WRAM_CHIP_BASE => self.memory.write_32(address, value),
@@ -284,30 +284,30 @@ impl SystemBus {
             cartridge,
             scheduler,
             last_instruction_fetch: LastInstructionFetch::default(),
-            last_memory_access: 0,
+            last_access_pattern: 0,
             dma_open_bus_value: 0,
         }
     }
 
     fn latch_dma_open_bus(&mut self, access: u8, value: u32) {
-        if MemoryAccess::Dma.is_set(access) {
+        if AccessPattern::Dma.is_set(access) {
             self.dma_open_bus_value = value;
         }
     }
 
-    fn align(&self, address: u32, width: MemoryAccessWidth) -> u32 {
+    fn align(&self, address: u32, width: AccessWidth) -> u32 {
         match address & 0xFF000000 {
             SRAM_LO | SRAM_HI => address,
             _ => match width {
-                MemoryAccessWidth::Byte => address,
-                MemoryAccessWidth::HalfWord => address & !1,
-                MemoryAccessWidth::Word => address & !3,
+                AccessWidth::Byte => address,
+                AccessWidth::HalfWord => address & !1,
+                AccessWidth::Word => address & !3,
             },
         }
     }
 
-    fn open_bus_read(&self, address: u32, width: MemoryAccessWidth) -> u32 {
-        let value = match MemoryAccess::Dma.is_set(self.last_memory_access) {
+    fn open_bus_read(&self, address: u32, width: AccessWidth) -> u32 {
+        let value = match AccessPattern::Dma.is_set(self.last_access_pattern) {
             true => self.dma_open_bus_value,
             false => match self.last_instruction_fetch.cpu_state {
                 CpuState::Arm => self.last_instruction_fetch.pipeline[1],
@@ -333,24 +333,25 @@ impl SystemBus {
         };
 
         match width {
-            MemoryAccessWidth::Byte => value >> ((address & 3) * 8),
-            MemoryAccessWidth::HalfWord => value >> ((address & 2) * 8),
-            MemoryAccessWidth::Word => value,
+            AccessWidth::Byte => value >> ((address & 3) * 8),
+            AccessWidth::HalfWord => value >> ((address & 2) * 8),
+            AccessWidth::Word => value,
         }
     }
 
-    fn cycle(&mut self, address: u32, access_pattern: u8, width: MemoryAccessWidth) {
-        if self.io_registers.dma_controller().is_active() && (access_pattern & (MemoryAccess::Dma | MemoryAccess::Lock)) == 0
+    fn cycle(&mut self, address: u32, access_pattern: u8, width: AccessWidth) {
+        if self.io_registers.dma_controller().is_active()
+            && (access_pattern & (AccessPattern::Dma | AccessPattern::Lock)) == 0
         {
             self.run_dma();
         }
 
-        self.last_memory_access = access_pattern;
+        self.last_access_pattern = access_pattern;
         self.bios.set_pc(self.last_instruction_fetch.pc);
 
-        let access = match MemoryAccess::Sequential.is_set(access_pattern) {
-            true => MemoryAccess::Sequential,
-            false => MemoryAccess::NonSequential,
+        let access = match AccessPattern::Sequential.is_set(access_pattern) {
+            true => AccessPattern::Sequential,
+            false => AccessPattern::NonSequential,
         };
 
         let index = ((address >> 24) & 0xF) as usize;

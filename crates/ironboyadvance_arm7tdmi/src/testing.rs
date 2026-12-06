@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use rayon::prelude::*;
 
-use ironboyadvance_common::memory::{MemoryAccess, MemoryAccessWidth, SystemMemoryAccess};
+use ironboyadvance_common::memory::{AccessPattern, AccessWidth, SystemMemoryAccess};
 
 use crate::memory::MemoryInterface;
 use crate::{
@@ -49,7 +49,7 @@ struct Transaction {
     addr: u32,
     data: u32,
     cycle: u8,
-    access: u8,
+    access_pattern: u8,
 }
 
 #[derive(Debug)]
@@ -63,7 +63,7 @@ struct State {
     cpsr: u32,
     spsr: [u32; 5],
     pipeline: [u32; 2],
-    access: u32,
+    access_pattern: u32,
 }
 
 #[derive(Debug)]
@@ -85,79 +85,79 @@ pub struct TestBus {
 }
 
 impl TestBus {
-    fn take_read_transaction(&mut self, address: u32, access_pattern: u8, width: MemoryAccessWidth) -> Transaction {
-        let kind = match MemoryAccess::Instruction.is_set(access_pattern) {
+    fn take_read_transaction(&mut self, address: u32, access_pattern: u8, width: AccessWidth) -> Transaction {
+        let kind = match AccessPattern::Instruction.is_set(access_pattern) {
             true => TransactionKind::InstructionRead,
             false => TransactionKind::GeneralRead,
         };
         let transaction = self.transactions.pop_front().unwrap();
         assert_eq!(kind, transaction.kind, "kind, opcode {:#010x}", self.opcode);
         let address = match (kind, width) {
-            (TransactionKind::InstructionRead, MemoryAccessWidth::HalfWord) => address & !1,
-            (TransactionKind::InstructionRead, MemoryAccessWidth::Word) => address & !3,
+            (TransactionKind::InstructionRead, AccessWidth::HalfWord) => address & !1,
+            (TransactionKind::InstructionRead, AccessWidth::Word) => address & !3,
             _ => address,
         };
         assert_eq!(address, transaction.addr, "address, opcode {:#010x}", self.opcode);
         match width {
-            MemoryAccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
-            MemoryAccessWidth::HalfWord => {
+            AccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::HalfWord => {
                 assert_eq!(transaction.size, Size::HalfWord, "size, opcode {:#010x}", self.opcode)
             }
-            MemoryAccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
         }
-        assert_eq!(access_pattern, transaction.access, "access, opcode {:#010x}", self.opcode);
+        assert_eq!(
+            access_pattern, transaction.access_pattern,
+            "access pattern, opcode {:#010x}",
+            self.opcode
+        );
         transaction
     }
 
-    fn take_write_transaction(
-        &mut self,
-        address: u32,
-        value: u32,
-        access_pattern: u8,
-        width: MemoryAccessWidth,
-    ) -> Transaction {
+    fn take_write_transaction(&mut self, address: u32, value: u32, access_pattern: u8, width: AccessWidth) -> Transaction {
         let transaction = self.transactions.pop_front().unwrap();
         assert_eq!(TransactionKind::Write, transaction.kind, "kind, opcode {:#010x}", self.opcode);
         assert_eq!(address, transaction.addr, "address, opcode {:#010x}", self.opcode);
         assert_eq!(value, transaction.data, "data, opcode {:#010x}", self.opcode);
         match width {
-            MemoryAccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
-            MemoryAccessWidth::HalfWord => {
+            AccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::HalfWord => {
                 assert_eq!(transaction.size, Size::HalfWord, "size, opcode {:#010x}", self.opcode)
             }
-            MemoryAccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
         }
-        assert_eq!(access_pattern, transaction.access, "access, opcode {:#010x}", self.opcode);
+        assert_eq!(
+            access_pattern, transaction.access_pattern,
+            "access pattern, opcode {:#010x}",
+            self.opcode
+        );
         transaction
     }
 }
 
 impl MemoryInterface for TestBus {
     fn load_8(&mut self, address: u32, access_pattern: u8) -> u32 {
-        self.take_read_transaction(address, access_pattern, MemoryAccessWidth::Byte)
-            .data
+        self.take_read_transaction(address, access_pattern, AccessWidth::Byte).data
     }
 
     fn load_16(&mut self, address: u32, access_pattern: u8) -> u32 {
-        self.take_read_transaction(address, access_pattern, MemoryAccessWidth::HalfWord)
+        self.take_read_transaction(address, access_pattern, AccessWidth::HalfWord)
             .data
     }
 
     fn load_32(&mut self, address: u32, access_pattern: u8) -> u32 {
-        self.take_read_transaction(address, access_pattern, MemoryAccessWidth::Word)
-            .data
+        self.take_read_transaction(address, access_pattern, AccessWidth::Word).data
     }
 
     fn store_8(&mut self, address: u32, value: u8, access_pattern: u8) {
-        self.take_write_transaction(address, value as u32, access_pattern, MemoryAccessWidth::Byte);
+        self.take_write_transaction(address, value as u32, access_pattern, AccessWidth::Byte);
     }
 
     fn store_16(&mut self, address: u32, value: u16, access_pattern: u8) {
-        self.take_write_transaction(address, value as u32, access_pattern, MemoryAccessWidth::HalfWord);
+        self.take_write_transaction(address, value as u32, access_pattern, AccessWidth::HalfWord);
     }
 
     fn store_32(&mut self, address: u32, value: u32, access_pattern: u8) {
-        self.take_write_transaction(address, value, access_pattern, MemoryAccessWidth::Word);
+        self.take_write_transaction(address, value, access_pattern, AccessWidth::Word);
     }
 
     fn idle_cycle(&mut self) {}
@@ -215,7 +215,7 @@ fn parse_state(bytes: &[u8], ptr: usize) -> (State, usize) {
         cpsr: v[31],
         spsr: v[32..37].try_into().unwrap(),
         pipeline: v[37..39].try_into().unwrap(),
-        access: v[39],
+        access_pattern: v[39],
     };
     (state, full_size)
 }
@@ -242,7 +242,7 @@ fn parse_transactions(bytes: &[u8], ptr: usize) -> (VecDeque<Transaction>, usize
             addr: read_u32(bytes, base + 8),
             data: read_u32(bytes, base + 12),
             cycle: read_u32(bytes, base + 16) as u8,
-            access: read_u32(bytes, base + 20) as u8,
+            access_pattern: read_u32(bytes, base + 20) as u8,
         });
         base += 24;
     }
@@ -314,7 +314,7 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
         cpu.set_cpsr(ProgramStatusRegister::from_bits_with_defaults(initial_state.cpsr));
         cpu.set_spsrs(initial_state.spsr.map(ProgramStatusRegister::from_bits_with_defaults));
         cpu.set_pipeline(initial_state.pipeline);
-        cpu.set_next_memory_access(initial_state.access as u8);
+        cpu.set_next_access_pattern(initial_state.access_pattern as u8);
 
         block_cache_flush(strategy);
         strategy.cycle(&mut cpu);

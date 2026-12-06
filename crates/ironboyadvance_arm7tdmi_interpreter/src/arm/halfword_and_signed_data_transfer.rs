@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
     cpu::{Arm7tdmiCpu, PC},
     memory::MemoryInterface,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for HalfwordAndSignedDataTransfer {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -36,9 +36,9 @@ impl Execute for HalfwordAndSignedDataTransfer {
             true => {
                 let value = match (s, h) {
                     (false, false) => None,
-                    (false, true) => Some(cpu.load_rotated_16(address, MemoryAccess::NonSequential as u8)),
-                    (true, false) => Some(cpu.load_signed_8(address, MemoryAccess::NonSequential as u8)),
-                    (true, true) => Some(cpu.load_signed_16(address, MemoryAccess::NonSequential as u8)),
+                    (false, true) => Some(cpu.load_rotated_16(address, AccessPattern::NonSequential as u8)),
+                    (true, false) => Some(cpu.load_signed_8(address, AccessPattern::NonSequential as u8)),
+                    (true, true) => Some(cpu.load_signed_16(address, AccessPattern::NonSequential as u8)),
                 };
 
                 if let Some(value) = value {
@@ -58,7 +58,7 @@ impl Execute for HalfwordAndSignedDataTransfer {
                 match (s, h) {
                     (false, false) => {}
                     (false, true) => {
-                        cpu.store_16(address, value as u16, MemoryAccess::NonSequential as u8);
+                        cpu.store_16(address, value as u16, AccessPattern::NonSequential as u8);
                         if updates_base {
                             flush = rn == PC;
                             write_back(cpu, rn, offset, flush);
@@ -80,7 +80,7 @@ impl Execute for HalfwordAndSignedDataTransfer {
                 cpu.pipeline_flush();
                 CpuAction::PipelineFlush
             }
-            false => CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+            false => CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
         }
     }
 }

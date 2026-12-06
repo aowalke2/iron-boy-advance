@@ -7,7 +7,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
 };
 
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
 
@@ -405,15 +405,15 @@ impl Compile for DataProcessing {
             false => match (is_immediate, shift_by) {
                 (true, _) => emit_action(
                     assembler,
-                    CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
+                    CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential),
                 ),
                 (false, ShiftBy::Immediate) => emit_action(
                     assembler,
-                    CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
+                    CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential),
                 ),
                 (false, ShiftBy::Register) => emit_action(
                     assembler,
-                    CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+                    CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
                 ),
             },
         }

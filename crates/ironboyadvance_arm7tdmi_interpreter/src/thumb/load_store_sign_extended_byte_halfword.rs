@@ -2,7 +2,7 @@ use crate::Execute;
 use ironboyadvance_arm7tdmi::{
     CpuAction, cpu::Arm7tdmiCpu, memory::MemoryInterface, thumb::LoadStoreSignExtendedByteHalfword,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for LoadStoreSignExtendedByteHalfword {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -16,25 +16,25 @@ impl Execute for LoadStoreSignExtendedByteHalfword {
         match (signed, halfword) {
             (false, false) => {
                 let value = cpu.register(rd);
-                cpu.store_16(address, value as u16, MemoryAccess::NonSequential as u8);
+                cpu.store_16(address, value as u16, AccessPattern::NonSequential as u8);
             }
             (false, true) => {
-                let value = cpu.load_rotated_16(address, MemoryAccess::NonSequential as u8);
+                let value = cpu.load_rotated_16(address, AccessPattern::NonSequential as u8);
                 cpu.set_register(rd, value);
                 cpu.idle_cycle();
             }
             (true, false) => {
-                let value = cpu.load_signed_8(address, MemoryAccess::NonSequential as u8);
+                let value = cpu.load_signed_8(address, AccessPattern::NonSequential as u8);
                 cpu.set_register(rd, value);
                 cpu.idle_cycle();
             }
             (true, true) => {
-                let value = cpu.load_signed_16(address, MemoryAccess::NonSequential as u8);
+                let value = cpu.load_signed_16(address, AccessPattern::NonSequential as u8);
                 cpu.set_register(rd, value);
                 cpu.idle_cycle();
             }
         }
 
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential)
     }
 }

@@ -1,7 +1,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use bitfields::{bitfield, bitflag};
-use ironboyadvance_common::memory::{MemoryAccess, SystemMemoryAccess};
+use ironboyadvance_common::memory::{AccessPattern, SystemMemoryAccess};
 use ironboyadvance_common::register_ops::RegisterOps;
 use ironboyadvance_common::scheduler::Scheduler;
 
@@ -355,13 +355,13 @@ impl DmaController {
         let channel = &self.channels[self.active_channel()?];
         let chunk_size = channel.effective_chunk_size();
 
-        let mut source_access = MemoryAccess::Sequential | MemoryAccess::Dma;
-        let mut destination_access = MemoryAccess::Sequential | MemoryAccess::Dma;
+        let mut source_access = AccessPattern::Sequential | AccessPattern::Dma;
+        let mut destination_access = AccessPattern::Sequential | AccessPattern::Dma;
         if !channel.accessed_rom {
             if channel.current_source_address >= ROM_WS0_LO {
-                source_access = MemoryAccess::NonSequential | MemoryAccess::Dma;
+                source_access = AccessPattern::NonSequential | AccessPattern::Dma;
             } else if channel.current_destination_address >= ROM_WS0_LO {
-                destination_access = MemoryAccess::NonSequential | MemoryAccess::Dma;
+                destination_access = AccessPattern::NonSequential | AccessPattern::Dma;
             }
         }
 

@@ -1,6 +1,6 @@
 use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, memory::MemoryInterface, thumb::MultipleLoadStore};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, guest};
 
@@ -21,7 +21,7 @@ impl Compile for MultipleLoadStore {
             ; mov w20, w0
         }
 
-        let mut memory_access = MemoryAccess::NonSequential;
+        let mut access_pattern = AccessPattern::NonSequential;
         match self.load() {
             true => {
                 if register_list.is_empty() {
@@ -29,7 +29,7 @@ impl Compile for MultipleLoadStore {
                         ; .arch aarch64
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w2, #memory_access as u32
+                        ; mov w2, #access_pattern as u32
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
                     dynasm! { assembler
@@ -59,7 +59,7 @@ impl Compile for MultipleLoadStore {
                         ; .arch aarch64
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w2, #memory_access as u32
+                        ; mov w2, #access_pattern as u32
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
                     dynasm! { assembler
@@ -73,7 +73,7 @@ impl Compile for MultipleLoadStore {
                         ; .arch aarch64
                         ; add w20, w20, #4
                     }
-                    memory_access = MemoryAccess::Sequential;
+                    access_pattern = AccessPattern::Sequential;
                 }
 
                 dynasm! { assembler
@@ -103,7 +103,7 @@ impl Compile for MultipleLoadStore {
                         ; add w2, w0, #2
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w3, #memory_access as u32
+                        ; mov w3, #access_pattern as u32
                     }
                     emit_call(assembler, guest::store_32::<I> as *const ());
                     dynasm! { assembler
@@ -115,7 +115,7 @@ impl Compile for MultipleLoadStore {
                     emit_call(assembler, guest::set_register::<I> as *const ());
                     emit_action(
                         assembler,
-                        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+                        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
                     );
                     return;
                 }
@@ -133,7 +133,7 @@ impl Compile for MultipleLoadStore {
                         ; mov w2, w0
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w3, #memory_access as u32
+                        ; mov w3, #access_pattern as u32
                     }
                     emit_call(assembler, guest::store_32::<I> as *const ());
 
@@ -151,14 +151,14 @@ impl Compile for MultipleLoadStore {
                         ; .arch aarch64
                         ; add w20, w20, #4
                     }
-                    memory_access = MemoryAccess::Sequential;
+                    access_pattern = AccessPattern::Sequential;
                 }
             }
         }
 
         emit_action(
             assembler,
-            CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+            CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
         );
     }
 

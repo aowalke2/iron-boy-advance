@@ -1,7 +1,7 @@
 use dynasmrt::{Assembler, DynasmApi, DynasmLabelApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, arm::PsrTransfer, memory::MemoryInterface};
 
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
 
@@ -136,7 +136,7 @@ impl Compile for PsrTransfer {
 
         emit_action(
             assembler,
-            CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
+            CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential),
         );
     }
 

@@ -13,7 +13,7 @@ use ironboyadvance_arm7tdmi::{
     cpu::Arm7tdmiCpu,
     memory::MemoryInterface,
 };
-use ironboyadvance_common::{bits::BitOps, memory::MemoryAccess};
+use ironboyadvance_common::{bits::BitOps, memory::AccessPattern};
 
 mod block_data_transfer;
 mod branch_and_branch_with_link;
@@ -72,7 +72,7 @@ impl Compile for ArmInstruction {
             }
             emit_action(
                 assembler,
-                CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential),
+                CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential),
             );
             dynasm! { assembler
                 ; .arch aarch64

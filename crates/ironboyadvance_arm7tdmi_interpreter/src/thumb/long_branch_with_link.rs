@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::LongBranchWithLink,
 };
-use ironboyadvance_common::{bits::SignExtend, memory::MemoryAccess};
+use ironboyadvance_common::{bits::SignExtend, memory::AccessPattern};
 
 impl Execute for LongBranchWithLink {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -21,7 +21,7 @@ impl Execute for LongBranchWithLink {
             false => {
                 let offset = self.offset().sign_extend(11) << 12;
                 cpu.set_register(LR, cpu.pc().wrapping_add(offset as u32));
-                CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential)
+                CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential)
             }
         }
     }

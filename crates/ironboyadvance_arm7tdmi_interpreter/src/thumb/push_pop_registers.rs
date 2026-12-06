@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::PushPopRegisters,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for PushPopRegisters {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -14,11 +14,11 @@ impl Execute for PushPopRegisters {
         let register_list: Vec<usize> = (0..8).filter(|&i| (register_list_bits >> i) & 1 == 1).collect();
         let store_lr_load_pc = self.store_lr_load_pc();
 
-        let mut memory_access = MemoryAccess::NonSequential;
+        let mut access_pattern = AccessPattern::NonSequential;
         match self.load() {
             true => {
                 if register_list.is_empty() && !store_lr_load_pc {
-                    let value = cpu.load_32(address, memory_access as u8);
+                    let value = cpu.load_32(address, access_pattern as u8);
                     cpu.set_pc(value);
                     cpu.set_register(SP, address.wrapping_add(64));
                     cpu.pipeline_flush();
@@ -26,14 +26,14 @@ impl Execute for PushPopRegisters {
                 }
 
                 for register in register_list.iter() {
-                    let value = cpu.load_32(address, memory_access as u8);
+                    let value = cpu.load_32(address, access_pattern as u8);
                     cpu.set_register(*register, value);
-                    memory_access = MemoryAccess::Sequential;
+                    access_pattern = AccessPattern::Sequential;
                     address = address.wrapping_add(4)
                 }
 
                 if store_lr_load_pc {
-                    let value = cpu.load_32(address, memory_access as u8);
+                    let value = cpu.load_32(address, access_pattern as u8);
                     cpu.set_register(PC, value & !0b1);
                     cpu.set_register(SP, address.wrapping_add(4));
                     cpu.idle_cycle();
@@ -49,8 +49,8 @@ impl Execute for PushPopRegisters {
                     address = address.wrapping_sub(64);
                     cpu.set_register(SP, address);
                     let value = cpu.pc().wrapping_add(2);
-                    cpu.store_32(address, value, memory_access as u8);
-                    return CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                    cpu.store_32(address, value, access_pattern as u8);
+                    return CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
                 }
 
                 address = address.wrapping_sub(register_list.len() as u32 * 4);
@@ -61,18 +61,18 @@ impl Execute for PushPopRegisters {
 
                 for register in register_list.iter() {
                     let value = cpu.register(*register);
-                    cpu.store_32(address, value, memory_access as u8);
-                    memory_access = MemoryAccess::Sequential;
+                    cpu.store_32(address, value, access_pattern as u8);
+                    access_pattern = AccessPattern::Sequential;
                     address = address.wrapping_add(4)
                 }
 
                 if store_lr_load_pc {
                     let value = cpu.register(LR);
-                    cpu.store_32(address, value, memory_access as u8);
+                    cpu.store_32(address, value, access_pattern as u8);
                 }
             }
         }
 
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential)
     }
 }

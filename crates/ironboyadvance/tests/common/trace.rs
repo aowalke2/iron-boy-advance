@@ -130,9 +130,9 @@ pub fn assert_traces_match(interpreter_lines: &[TraceLine], jit_lines: &[TraceLi
                 "pipeline differs at position {position}"
             );
             assert_eq!(
-                interpreter_snapshot.next_memory_access(),
-                jit_snapshot.next_memory_access(),
-                "next_memory_access differs at position {position}"
+                interpreter_snapshot.next_access_pattern(),
+                jit_snapshot.next_access_pattern(),
+                "next_access_pattern differs at position {position}"
             );
             assert_eq!(
                 interpreter_line.halted(),

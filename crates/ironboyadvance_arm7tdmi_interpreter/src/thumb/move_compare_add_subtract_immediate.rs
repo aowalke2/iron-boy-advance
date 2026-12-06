@@ -3,7 +3,7 @@ use ironboyadvance_arm7tdmi::{
     CpuAction, MovCmpAddSubImmediateOpcode, alu::*, cpu::Arm7tdmiCpu, memory::MemoryInterface,
     thumb::MoveCompareAddSubtractImmediate,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for MoveCompareAddSubtractImmediate {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -23,6 +23,6 @@ impl Execute for MoveCompareAddSubtractImmediate {
             cpu.set_register(rd, result);
         }
 
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential)
     }
 }

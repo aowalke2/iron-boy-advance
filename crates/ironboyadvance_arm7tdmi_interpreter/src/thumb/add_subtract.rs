@@ -1,6 +1,6 @@
 use crate::Execute;
 use ironboyadvance_arm7tdmi::{CpuAction, alu::*, cpu::Arm7tdmiCpu, memory::MemoryInterface, thumb::AddSubtract};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for AddSubtract {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -17,6 +17,6 @@ impl Execute for AddSubtract {
         };
 
         cpu.set_register(rd, result);
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential)
     }
 }

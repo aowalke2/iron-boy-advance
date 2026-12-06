@@ -6,12 +6,12 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::HiRegisterOperationsBranchExchange,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for HiRegisterOperationsBranchExchange {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
         use HiRegOpsBxOpcode::*;
-        let mut action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential);
+        let mut action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential);
         let destination = match self.h1() {
             true => self.hd() as usize + 8,
             false => self.rd() as usize,

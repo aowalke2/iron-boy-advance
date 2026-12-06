@@ -1,6 +1,6 @@
 use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, arm::BlockDataTransfer, cpu::PC, memory::MemoryInterface};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, guest};
 
@@ -60,8 +60,8 @@ impl Compile for BlockDataTransfer {
             }
         }
 
-        let mut memory_access = MemoryAccess::NonSequential as u32;
-        let mut action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+        let mut access_pattern = AccessPattern::NonSequential as u32;
+        let mut action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
         let mut flush = false;
         match load {
             true => {
@@ -77,7 +77,7 @@ impl Compile for BlockDataTransfer {
                         ; .arch aarch64
                         ; mov x0, x19
                         ; mov w1, w20
-                        ; mov w2, #memory_access
+                        ; mov w2, #access_pattern
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
                     dynasm! { assembler
@@ -113,7 +113,7 @@ impl Compile for BlockDataTransfer {
                         }
                     }
 
-                    memory_access = MemoryAccess::Sequential as u32;
+                    access_pattern = AccessPattern::Sequential as u32;
                 }
 
                 dynasm! { assembler
@@ -173,7 +173,7 @@ impl Compile for BlockDataTransfer {
                         ; mov x0, x19
                         ; mov w1, w20
                         ; mov w2, w23
-                        ; mov w3, #memory_access
+                        ; mov w3, #access_pattern
                     }
                     emit_call(assembler, guest::store_32::<I> as *const ());
                     if write_back && i == 0 {
@@ -197,7 +197,7 @@ impl Compile for BlockDataTransfer {
                         }
                     }
 
-                    memory_access = MemoryAccess::Sequential as u32;
+                    access_pattern = AccessPattern::Sequential as u32;
                 }
             }
         }

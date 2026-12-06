@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::AddOffsetToSp,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for AddOffsetToSp {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -16,6 +16,6 @@ impl Execute for AddOffsetToSp {
             false => sp_value.wrapping_add(offset as u32),
         };
         cpu.set_register(SP, value);
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential)
     }
 }

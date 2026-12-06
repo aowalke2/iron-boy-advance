@@ -1,7 +1,7 @@
 use bitfields::bitfield;
 use getset::{CopyGetters, Setters};
 use ironboyadvance_common::{
-    memory::{MemoryAccess, MemoryAccessWidth, SystemMemoryAccess},
+    memory::{AccessPattern, AccessWidth, SystemMemoryAccess},
     register_ops::RegisterOps,
 };
 use tracing::debug;
@@ -216,16 +216,16 @@ impl SystemController {
         }
     }
 
-    pub fn cycles(&self, lut_index: usize, width: MemoryAccessWidth, access: MemoryAccess) -> usize {
+    pub fn cycles(&self, lut_index: usize, width: AccessWidth, access: AccessPattern) -> usize {
         match width {
-            MemoryAccessWidth::Byte | MemoryAccessWidth::HalfWord => match access {
-                MemoryAccess::NonSequential => self.cycle_luts.n_cycles_16_lut[lut_index],
-                MemoryAccess::Sequential => self.cycle_luts.s_cycles_16_lut[lut_index],
+            AccessWidth::Byte | AccessWidth::HalfWord => match access {
+                AccessPattern::NonSequential => self.cycle_luts.n_cycles_16_lut[lut_index],
+                AccessPattern::Sequential => self.cycle_luts.s_cycles_16_lut[lut_index],
                 _ => panic!("Should be NonSequential or Sequential"),
             },
-            MemoryAccessWidth::Word => match access {
-                MemoryAccess::NonSequential => self.cycle_luts.n_cycles_32_lut[lut_index],
-                MemoryAccess::Sequential => self.cycle_luts.s_cycles_32_lut[lut_index],
+            AccessWidth::Word => match access {
+                AccessPattern::NonSequential => self.cycle_luts.n_cycles_32_lut[lut_index],
+                AccessPattern::Sequential => self.cycle_luts.s_cycles_32_lut[lut_index],
                 _ => panic!("Should be NonSequential or Sequential"),
             },
         }

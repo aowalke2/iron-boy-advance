@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::SpRelativeLoadStore,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for SpRelativeLoadStore {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -15,16 +15,16 @@ impl Execute for SpRelativeLoadStore {
         let rd = self.rd() as usize;
         match self.load() {
             true => {
-                let value = cpu.load_rotated_32(address, MemoryAccess::NonSequential as u8);
+                let value = cpu.load_rotated_32(address, AccessPattern::NonSequential as u8);
                 cpu.set_register(rd, value);
                 cpu.idle_cycle();
             }
             false => {
                 let value = cpu.register(rd);
-                cpu.store_32(address, value, MemoryAccess::NonSequential as u8);
+                cpu.store_32(address, value, AccessPattern::NonSequential as u8);
             }
         }
 
-        CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential)
+        CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential)
     }
 }

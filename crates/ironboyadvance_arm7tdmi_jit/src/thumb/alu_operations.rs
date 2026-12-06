@@ -1,6 +1,6 @@
 use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{AluOperationsOpcode, CpuAction, memory::MemoryInterface, thumb::AluOperations};
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, guest};
 
@@ -10,7 +10,7 @@ impl Compile for AluOperations {
         let rd = self.rd() as u32;
         let rs = self.rs() as u32;
         let opcode: AluOperationsOpcode = self.opcode().into();
-        let mut action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential);
+        let mut action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential);
 
         dynasm! { assembler
             ; .arch aarch64
@@ -126,7 +126,7 @@ impl Compile for AluOperations {
                     ; mov x0, x19
                 }
                 emit_call(assembler, guest::idle_cycle::<I> as *const ());
-                action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
 
                 dynasm! { assembler
                     ; .arch aarch64
@@ -154,7 +154,7 @@ impl Compile for AluOperations {
                     ; mov w1, w20
                 }
                 emit_call(assembler, guest::multiplier_array_cycles::<I> as *const ());
-                action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
 
                 dynasm! { assembler
                     ; .arch aarch64

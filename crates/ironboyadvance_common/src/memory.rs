@@ -1,7 +1,7 @@
 use std::ops::BitOr;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
-pub enum MemoryAccess {
+pub enum AccessPattern {
     NonSequential = 0b0,
     Sequential = 0b1,
     Instruction = 0b10,
@@ -9,13 +9,13 @@ pub enum MemoryAccess {
     Lock = 0b1000,
 }
 
-impl MemoryAccess {
+impl AccessPattern {
     pub fn is_set(self, access_pattern: u8) -> bool {
         access_pattern & self as u8 != 0
     }
 }
 
-impl BitOr for MemoryAccess {
+impl BitOr for AccessPattern {
     type Output = u8;
 
     fn bitor(self, rhs: Self) -> Self::Output {
@@ -24,7 +24,7 @@ impl BitOr for MemoryAccess {
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
-pub enum MemoryAccessWidth {
+pub enum AccessWidth {
     Byte,
     HalfWord,
     Word,

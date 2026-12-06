@@ -7,7 +7,7 @@ use ironboyadvance_arm7tdmi::{
     memory::MemoryInterface,
     thumb::AluOperations,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for AluOperations {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -17,7 +17,7 @@ impl Execute for AluOperations {
         let mut operand2 = cpu.register(self.rs() as usize);
         let mut carry = cpu.cpsr().carry();
         let opcode: AluOperationsOpcode = self.opcode().into();
-        let mut access = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential);
+        let mut access = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential);
 
         let result = match opcode {
             AND => and(cpu, true, operand1, operand2, carry),
@@ -26,7 +26,7 @@ impl Execute for AluOperations {
                 operand2 &= 0xFF;
                 let result = lsl(operand1, operand2, &mut carry);
                 cpu.idle_cycle();
-                access = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                access = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
 
                 cpu.cpsr_mut().set_negative(result >> 31 != 0);
                 cpu.cpsr_mut().set_zero(result == 0);
@@ -37,7 +37,7 @@ impl Execute for AluOperations {
                 operand2 &= 0xFF;
                 let result = lsr(operand1, operand2, &mut carry, false);
                 cpu.idle_cycle();
-                access = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                access = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
 
                 cpu.cpsr_mut().set_negative(result >> 31 != 0);
                 cpu.cpsr_mut().set_zero(result == 0);
@@ -48,7 +48,7 @@ impl Execute for AluOperations {
                 operand2 &= 0xFF;
                 let result = asr(operand1, operand2, &mut carry, false);
                 cpu.idle_cycle();
-                access = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                access = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
 
                 cpu.cpsr_mut().set_negative(result >> 31 != 0);
                 cpu.cpsr_mut().set_zero(result == 0);
@@ -61,7 +61,7 @@ impl Execute for AluOperations {
                 operand2 &= 0xFF;
                 let result = ror(operand1, operand2, &mut carry, false);
                 cpu.idle_cycle();
-                access = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                access = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
 
                 cpu.cpsr_mut().set_negative(result >> 31 != 0);
                 cpu.cpsr_mut().set_zero(result == 0);
@@ -78,7 +78,7 @@ impl Execute for AluOperations {
                 for _ in 0..multiplier_cycles {
                     cpu.idle_cycle();
                 }
-                access = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential);
+                access = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential);
 
                 let result = operand1.wrapping_mul(operand2);
                 cpu.cpsr_mut().set_negative(result >> 31 != 0);

@@ -6,7 +6,7 @@ use ironboyadvance_arm7tdmi::{
     cpu::{Arm7tdmiCpu, PC},
     memory::MemoryInterface,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 impl Execute for MultiplyLong {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Arm7tdmiCpu<I>) -> CpuAction {
@@ -61,7 +61,7 @@ impl Execute for MultiplyLong {
                 cpu.pipeline_flush();
                 CpuAction::PipelineFlush
             }
-            false => CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::NonSequential),
+            false => CpuAction::Advance(AccessPattern::Instruction | AccessPattern::NonSequential),
         }
     }
 }

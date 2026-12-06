@@ -2,14 +2,14 @@ use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{
     CpuAction, HiRegOpsBxOpcode, cpu::PC, memory::MemoryInterface, thumb::HiRegisterOperationsBranchExchange,
 };
-use ironboyadvance_common::memory::MemoryAccess;
+use ironboyadvance_common::memory::AccessPattern;
 
 use crate::{Compile, emit_action, emit_call, guest};
 
 impl Compile for HiRegisterOperationsBranchExchange {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
         use HiRegOpsBxOpcode::*;
-        let mut action = CpuAction::Advance(MemoryAccess::Instruction | MemoryAccess::Sequential);
+        let mut action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential);
 
         let destination = match self.h1() {
             true => self.hd() as u32 + 8,
