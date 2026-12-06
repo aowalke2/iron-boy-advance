@@ -46,7 +46,7 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let pipeline = *cpu.pipeline();
                 let encoding = pipeline[0];
                 let next_access_pattern = *cpu.next_access_pattern();
-                let next = cpu.load_32(pc, next_access_pattern);
+                let next = cpu.fetch_arm_instruction(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let lut_index = ((encoding >> 16) & 0x0FF0) | ((encoding >> 4) & 0x000F);
@@ -72,7 +72,7 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let pipeline = *cpu.pipeline();
                 let encoding = pipeline[0];
                 let next_access_pattern = *cpu.next_access_pattern();
-                let next = cpu.load_16(pc, next_access_pattern);
+                let next = cpu.fetch_thumb_instruction(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let lut_index = encoding as u16 >> 6;

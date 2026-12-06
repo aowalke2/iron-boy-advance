@@ -1,6 +1,20 @@
 use std::ops::BitOr;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum AccessKind {
+    Read,
+    Write,
+    Idle,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum AccessWidth {
+    Byte,
+    HalfWord,
+    Word,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum AccessPattern {
     NonSequential = 0b0,
     Sequential = 0b1,
@@ -21,13 +35,6 @@ impl BitOr for AccessPattern {
     fn bitor(self, rhs: Self) -> Self::Output {
         self as u8 | rhs as u8
     }
-}
-
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-pub enum AccessWidth {
-    Byte,
-    HalfWord,
-    Word,
 }
 
 pub trait Address: Copy {

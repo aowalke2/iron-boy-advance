@@ -1,7 +1,14 @@
 use getset::{Getters, MutGetters, Setters};
-use ironboyadvance_common::{memory::AccessPattern, save_state::SaveState};
+use ironboyadvance_common::{
+    memory::{AccessPattern, AccessWidth},
+    save_state::SaveState,
+};
 
-use crate::{Condition, Exception, memory::MemoryInterface, trace::Tracer};
+use crate::{
+    Condition, Exception,
+    memory::MemoryInterface,
+    trace::{MemoryAccess, Tracer},
+};
 
 use super::{CpuMode, CpuState, psr::ProgramStatusRegister};
 
@@ -33,31 +40,46 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
 
 impl<I: MemoryInterface> MemoryInterface for Arm7tdmiCpu<I> {
     fn load_8(&mut self, address: u32, access_pattern: u8) -> u32 {
-        self.bus.load_8(address, access_pattern)
+        let value = self.bus.load_8(address, access_pattern);
+        self.record_memory_access(MemoryAccess::read(address, value, AccessWidth::Byte, access_pattern));
+        value
     }
 
     fn load_16(&mut self, address: u32, access_pattern: u8) -> u32 {
-        self.bus.load_16(address, access_pattern)
+        let value = self.bus.load_16(address, access_pattern);
+        self.record_memory_access(MemoryAccess::read(address, value, AccessWidth::HalfWord, access_pattern));
+        value
     }
 
     fn load_32(&mut self, address: u32, access_pattern: u8) -> u32 {
-        self.bus.load_32(address, access_pattern)
+        let value = self.bus.load_32(address, access_pattern);
+        self.record_memory_access(MemoryAccess::read(address, value, AccessWidth::Word, access_pattern));
+        value
     }
 
     fn store_8(&mut self, address: u32, value: u8, access_pattern: u8) {
         self.bus.store_8(address, value, access_pattern);
+        self.record_memory_access(MemoryAccess::write(address, value as u32, AccessWidth::Byte, access_pattern));
     }
 
     fn store_16(&mut self, address: u32, value: u16, access_pattern: u8) {
         self.bus.store_16(address, value, access_pattern);
+        self.record_memory_access(MemoryAccess::write(
+            address,
+            value as u32,
+            AccessWidth::HalfWord,
+            access_pattern,
+        ));
     }
 
     fn store_32(&mut self, address: u32, value: u32, access_pattern: u8) {
         self.bus.store_32(address, value, access_pattern);
+        self.record_memory_access(MemoryAccess::write(address, value, AccessWidth::Word, access_pattern));
     }
 
     fn idle_cycle(&mut self) {
         self.bus.idle_cycle();
+        self.record_idle_cycle();
     }
 
     fn halted(&self) -> bool {
@@ -173,6 +195,14 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
                 self.next_access_pattern = AccessPattern::Instruction | AccessPattern::Sequential;
             }
         }
+    }
+
+    pub fn fetch_arm_instruction(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.bus.load_32(address, access_pattern)
+    }
+
+    pub fn fetch_thumb_instruction(&mut self, address: u32, access_pattern: u8) -> u32 {
+        self.bus.load_16(address, access_pattern)
     }
 
     pub fn register(&self, index: usize) -> u32 {
@@ -340,9 +370,22 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
         let cpu_snapshot = self.save_state();
         let halted = self.halted();
         let timestamp = self.timestamp();
+        let cpu_state = self.cpsr.state();
 
         if let Some(tracer) = &mut self.tracer {
-            tracer.record(cpu_snapshot, encoding, halted, timestamp);
+            tracer.record(cpu_snapshot, cpu_state, encoding, halted, timestamp);
+        }
+    }
+
+    fn record_idle_cycle(&mut self) {
+        if let Some(tracer) = &mut self.tracer {
+            tracer.append_idle_cycle();
+        }
+    }
+
+    fn record_memory_access(&mut self, access: MemoryAccess) {
+        if let Some(tracer) = &mut self.tracer {
+            tracer.append_memory_access(access);
         }
     }
 }

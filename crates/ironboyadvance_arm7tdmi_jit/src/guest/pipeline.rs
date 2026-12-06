@@ -28,7 +28,7 @@ pub unsafe extern "C" fn fetch_next_arm<I: MemoryInterface>(cpu: *mut Arm7tdmiCp
 
     let pipeline = *cpu.pipeline();
     cpu.set_next_access_pattern(access_pattern as u8);
-    let next = cpu.load_32(pc, access_pattern as u8);
+    let next = cpu.fetch_arm_instruction(pc, access_pattern as u8);
 
     cpu.set_pipeline([pipeline[1], next]);
 }
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn fetch_next_thumb<I: MemoryInterface>(cpu: *mut Arm7tdmi
 
     let pipeline = *cpu.pipeline();
     cpu.set_next_access_pattern(access_pattern as u8);
-    let next = cpu.load_16(pc, access_pattern as u8);
+    let next = cpu.fetch_thumb_instruction(pc, access_pattern as u8);
 
     cpu.set_pipeline([pipeline[1], next]);
 }

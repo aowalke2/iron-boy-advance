@@ -144,6 +144,16 @@ pub fn assert_traces_match(interpreter_lines: &[TraceLine], jit_lines: &[TraceLi
                 jit_line.timestamp(),
                 "timestamp differs at position {position}"
             );
+
+            assert_eq!(
+                interpreter_line.accesses().len(),
+                jit_line.accesses().len(),
+                "accesses not the same length"
+            );
+            for (interpreter_access, jit_access) in interpreter_line.accesses().iter().zip(jit_line.accesses().iter()) {
+                assert_eq!(interpreter_access, jit_access, "accesses differs at position {position}");
+            }
+
             assert_eq!(
                 interpreter_line, jit_line,
                 "a field without its own assert differs at position {position}"

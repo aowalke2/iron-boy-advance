@@ -90,7 +90,7 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let pipeline = *cpu.pipeline();
                 let encoding = pipeline[0];
                 let next_access_pattern = *cpu.next_access_pattern();
-                let next = cpu.load_32(pc, next_access_pattern);
+                let next = cpu.fetch_arm_instruction(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let address = pc.wrapping_sub(8);
@@ -111,7 +111,7 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let pipeline = *cpu.pipeline();
                 let encoding = pipeline[0];
                 let next_access_pattern = *cpu.next_access_pattern();
-                let next = cpu.load_16(pc, next_access_pattern);
+                let next = cpu.fetch_thumb_instruction(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let address = pc.wrapping_sub(4);
