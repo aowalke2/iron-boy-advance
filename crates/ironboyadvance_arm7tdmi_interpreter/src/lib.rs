@@ -55,7 +55,7 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let instruction = (self.arm_lut[lut_index as usize])(encoding);
                 cpu.set_last_instruction(Some(LastInstruction::Arm(instruction)));
 
-                cpu.record_trace_line();
+                cpu.record_trace_line(encoding);
 
                 let condition = instruction.cond();
                 if condition != Condition::AL && !cpu.is_condition_met(condition) {
@@ -82,7 +82,7 @@ impl<I: MemoryInterface> ExecutionStrategy<I> for Interpreter {
                 let instruction = (self.thumb_lut[lut_index as usize])(encoding as u16);
                 cpu.set_last_instruction(Some(LastInstruction::Thumb(instruction)));
 
-                cpu.record_trace_line();
+                cpu.record_trace_line(encoding);
 
                 match instruction.execute(cpu) {
                     CpuAction::Advance(memory_access) => {

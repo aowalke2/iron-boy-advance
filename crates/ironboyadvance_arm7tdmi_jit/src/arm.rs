@@ -1,4 +1,7 @@
-use crate::{Compile, JitInterface, MAX_BLOCK_INSTRUCTIONS, emit_action, emit_call, emit_epilogue, emit_prologue, guest};
+use crate::{
+    Compile, JitInterface, MAX_BLOCK_INSTRUCTIONS, emit_action, emit_call, emit_epilogue, emit_immediate_32, emit_prologue,
+    guest,
+};
 use dynasmrt::{Assembler, AssemblyOffset, DynasmApi, DynasmLabelApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{
     Condition, CpuAction,
@@ -110,7 +113,8 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
 
     let start_address = address;
     let mut address = address;
-    let mut instruction = decode_arm(first_encoding);
+    let mut encoding = first_encoding;
+    let mut instruction = decode_arm(encoding);
     let mut count = 1;
 
     loop {
@@ -118,6 +122,7 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
             ; .arch aarch64
             ; mov x0, x19
         }
+        emit_immediate_32(assembler, 1, encoding);
         emit_call(assembler, guest::record_trace_line::<I> as *const ());
 
         instruction.compile::<I>(assembler);
@@ -148,6 +153,7 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
         emit_call(assembler, guest::fetch_next_arm::<I> as *const ());
 
         address = address.wrapping_add(4);
+        encoding = next_encoding;
         instruction = decode_arm(next_encoding);
         count += 1;
     }

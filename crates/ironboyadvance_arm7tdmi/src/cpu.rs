@@ -340,7 +340,7 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
         self.tracer = Some(Tracer::new())
     }
 
-    pub fn record_trace_line(&mut self) {
+    pub fn record_trace_line(&mut self, encoding: u32) {
         if self.tracer.is_none() {
             return;
         }
@@ -350,7 +350,7 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
         let timestamp = self.timestamp();
 
         if let Some(tracer) = &mut self.tracer {
-            tracer.record(cpu_snapshot, halted, timestamp);
+            tracer.record(cpu_snapshot, encoding, halted, timestamp);
         }
     }
 }

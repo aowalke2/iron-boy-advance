@@ -6,6 +6,7 @@ use crate::cpu::CpuSnapshot;
 #[getset(get = "pub")]
 pub struct TraceLine {
     cpu_snapshot: CpuSnapshot,
+    encoding: u32,
     halted: bool,
     timestamp: usize,
 }
@@ -21,9 +22,10 @@ impl Tracer {
         Self { lines: Vec::new() }
     }
 
-    pub fn record(&mut self, cpu_snapshot: CpuSnapshot, halted: bool, timestamp: usize) {
+    pub fn record(&mut self, cpu_snapshot: CpuSnapshot, encoding: u32, halted: bool, timestamp: usize) {
         self.lines.push(TraceLine {
             cpu_snapshot,
+            encoding,
             halted,
             timestamp,
         });

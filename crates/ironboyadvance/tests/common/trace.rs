@@ -1,6 +1,8 @@
 use ironboyadvance::System;
+use ironboyadvance_arm7tdmi::{CpuState, Dissasemble, cpu::Arm7tdmiCpu, testing::TestBus};
 use ironboyadvance_arm7tdmi_interpreter::Interpreter;
-use ironboyadvance_arm7tdmi_jit::JitCompiler;
+use ironboyadvance_arm7tdmi_jit::{JitCompiler, decode_arm, decode_thumb};
+use ironboyadvance_common::save_state::SaveState;
 use ironboyadvance_gba::{CYCLES_PER_FRAME, GameBoyAdvance, TraceLine};
 
 use super::files::{fresh_temp_directory, remove_temp_directory};
@@ -37,6 +39,26 @@ fn jit_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) -> Vec
     lines
 }
 
+fn describe(line: &TraceLine) -> String {
+    let mut cpu = Arm7tdmiCpu::new(TestBus::default(), false);
+    cpu.load_state(*line.cpu_snapshot());
+
+    let encoding = *line.encoding();
+    let program_counter = line.cpu_snapshot().general_registers()[15];
+    match cpu.cpsr().state() {
+        CpuState::Arm => {
+            let address = program_counter.wrapping_sub(8);
+            let instruction = decode_arm(encoding).disassemble(&mut cpu);
+            format!("{address:#010X} ARM   {encoding:08X} {instruction}")
+        }
+        CpuState::Thumb => {
+            let address = program_counter.wrapping_sub(4);
+            let instruction = decode_thumb(encoding as u16).disassemble(&mut cpu);
+            format!("{address:#010X} THUMB {encoding:04X}     {instruction}")
+        }
+    }
+}
+
 pub fn trace_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) -> (Vec<TraceLine>, Vec<TraceLine>) {
     (
         interpreter_lines(rom.clone(), frames, button_inputs),
@@ -47,11 +69,19 @@ pub fn trace_lines(rom: Vec<u8>, frames: usize, button_inputs: &[(usize, u16)]) 
 pub fn assert_traces_match(interpreter_lines: &[TraceLine], jit_lines: &[TraceLine], frames: usize) {
     for (position, (interpreter_line, jit_line)) in interpreter_lines.iter().zip(jit_lines).enumerate() {
         if interpreter_line != jit_line {
-            println!(
-                "previous line: {:#x?}",
-                position.checked_sub(1).map(|previous| &interpreter_lines[previous])
-            );
+            let previous_line = position.checked_sub(1).map(|previous| &interpreter_lines[previous]);
+            println!("previous line: {previous_line:#x?}");
+            if let Some(previous_line) = previous_line {
+                println!("suspect:     {}", describe(previous_line));
+            }
+            println!("interpreter: {}", describe(interpreter_line));
+            println!("jit:         {}", describe(jit_line));
 
+            assert_eq!(
+                interpreter_line.encoding(),
+                jit_line.encoding(),
+                "encoding differs at position {position}"
+            );
             let interpreter_snapshot = interpreter_line.cpu_snapshot();
             let jit_snapshot = jit_line.cpu_snapshot();
             assert_eq!(

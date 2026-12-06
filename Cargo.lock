@@ -1806,6 +1806,7 @@ dependencies = [
 name = "ironboyadvance"
 version = "0.1.0"
 dependencies = [
+ "ironboyadvance_arm7tdmi",
  "ironboyadvance_arm7tdmi_interpreter",
  "ironboyadvance_arm7tdmi_jit",
  "ironboyadvance_common",
