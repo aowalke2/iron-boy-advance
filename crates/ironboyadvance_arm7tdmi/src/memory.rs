@@ -19,7 +19,7 @@ pub trait MemoryInterface {
 
     fn halted(&self) -> bool;
 
-    fn timestamp(&self) -> usize;
+    fn elapsed_cycles(&self) -> usize;
 }
 
 impl<I: MemoryInterface> Arm7tdmiCpu<I> {

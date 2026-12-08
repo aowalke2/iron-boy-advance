@@ -29,7 +29,7 @@ impl MemoryInterface for DummyBus {
     fn halted(&self) -> bool {
         unimplemented!()
     }
-    fn timestamp(&self) -> usize {
+    fn elapsed_cycles(&self) -> usize {
         unimplemented!()
     }
 }

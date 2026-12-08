@@ -387,7 +387,7 @@ impl Rtc {
     }
 
     fn unadjusted_unix_seconds(&self) -> u64 {
-        self.base_unix_seconds + (self.scheduler.borrow().timestamp() / CPU_CLOCK_SPEED as usize) as u64
+        self.base_unix_seconds + (self.scheduler.borrow().elapsed_cycles() / CPU_CLOCK_SPEED as usize) as u64
     }
 
     fn current_unix_seconds(&self) -> i64 {

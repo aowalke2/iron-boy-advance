@@ -276,7 +276,7 @@ impl Ppu {
     pub fn set_lyc(&mut self, value: u8) {
         self.lyc = value;
         self.compare_line();
-        let timestamp = self.scheduler.borrow().timestamp();
+        let timestamp = self.scheduler.borrow().elapsed_cycles();
         self.schedule_pending_events(timestamp);
     }
 
@@ -290,7 +290,7 @@ impl Ppu {
         self.lcd_status = (value & 0x78 | status & 0x07).into();
         self.update_interrupt_line();
 
-        let timestamp = self.scheduler.borrow().timestamp();
+        let timestamp = self.scheduler.borrow().elapsed_cycles();
         self.schedule_pending_events(timestamp);
     }
 
@@ -318,7 +318,7 @@ impl Ppu {
         self.set_ly(0);
         self.lcd_status.set_mode(PpuMode::OamScan);
         self.events.push((GbcEvent::Ppu(PpuEvent::OamScan), OAM_SCAN_CYCLES));
-        let timestamp = self.scheduler.borrow().timestamp();
+        let timestamp = self.scheduler.borrow().elapsed_cycles();
         self.schedule_pending_events(timestamp);
     }
 

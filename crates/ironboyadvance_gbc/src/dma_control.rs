@@ -101,7 +101,7 @@ impl DmaController {
         self.oam_pending = true;
         self.oam_active = false;
 
-        let timestamp = self.scheduler.borrow().timestamp();
+        let timestamp = self.scheduler.borrow().elapsed_cycles();
         self.schedule_transfer(timestamp);
     }
 

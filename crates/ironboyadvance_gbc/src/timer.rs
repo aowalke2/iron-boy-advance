@@ -33,7 +33,7 @@ impl TimerControl {
 pub struct Timer {
     divider: usize,
     counter: u8,
-    counter_cycles: usize,
+    counter_ticks: usize,
     modulo: u8,
     control: TimerControl,
     speed: GbSpeed,
@@ -42,12 +42,12 @@ pub struct Timer {
 
 impl Timer {
     pub fn new(scheduler: Rc<RefCell<Scheduler<GbcEvent>>>) -> Self {
-        let timestamp = scheduler.borrow().timestamp();
+        let timestamp = scheduler.borrow().elapsed_cycles();
 
         let mut timer = Timer {
             divider: timestamp,
             counter: 0,
-            counter_cycles: 0,
+            counter_ticks: 0,
             modulo: 0,
             control: TimerControl::from_bits(0),
             speed: GbSpeed::Normal,
@@ -68,8 +68,8 @@ impl Timer {
         self.control.t_cycles() >> self.speed_shift()
     }
 
-    fn elapsed_cycles(&self) -> usize {
-        (self.scheduler.borrow().timestamp() - self.divider) / self.period()
+    fn elapsed_ticks(&self) -> usize {
+        (self.scheduler.borrow().elapsed_cycles() - self.divider) / self.period()
     }
 
     fn schedule_overflow(&mut self) {
@@ -81,19 +81,19 @@ impl Timer {
             return;
         }
 
-        let cycles = self.counter_cycles + 0x100 - self.counter as usize;
+        let ticks = self.counter_ticks + 0x100 - self.counter as usize;
         self.scheduler
             .borrow_mut()
-            .schedule_at_timestamp(GbcEvent::Timer(TimerEvent::Overflow), self.divider + cycles * self.period());
+            .schedule_at_timestamp(GbcEvent::Timer(TimerEvent::Overflow), self.divider + ticks * self.period());
     }
 
     fn reset(&mut self) {
-        self.counter_cycles = self.elapsed_cycles();
+        self.counter_ticks = self.elapsed_ticks();
         self.schedule_overflow();
     }
 
     fn overflow(&mut self) {
-        self.counter_cycles += 0x100 - self.counter as usize;
+        self.counter_ticks += 0x100 - self.counter as usize;
         self.counter = self.modulo;
         self.scheduler
             .borrow_mut()
@@ -108,7 +108,7 @@ impl Timer {
     }
 
     fn read_divider(&self) -> u8 {
-        ((self.scheduler.borrow().timestamp() - self.divider) >> (8 - self.speed_shift())) as u8
+        ((self.scheduler.borrow().elapsed_cycles() - self.divider) >> (8 - self.speed_shift())) as u8
     }
 
     fn reset_divider(&mut self) {
@@ -118,13 +118,13 @@ impl Timer {
                 .borrow_mut()
                 .schedule((GbcEvent::Apu(ApuEvent::FrameSequence), 0));
         }
-        self.divider = self.scheduler.borrow().timestamp();
+        self.divider = self.scheduler.borrow().elapsed_cycles();
         self.reset();
         self.schedule_frame_sequence();
     }
 
     fn div_apu_bit_set(&self) -> bool {
-        let elapsed = self.scheduler.borrow().timestamp() - self.divider;
+        let elapsed = self.scheduler.borrow().elapsed_cycles() - self.divider;
         (elapsed >> DIV_APU_BIT) & 1 == 1
     }
 
@@ -133,7 +133,7 @@ impl Timer {
             .borrow_mut()
             .cancel_events(GbcEvent::Apu(ApuEvent::FrameSequence));
 
-        let elapsed = self.scheduler.borrow().timestamp() - self.divider;
+        let elapsed = self.scheduler.borrow().elapsed_cycles() - self.divider;
         let next = self.divider + (elapsed / DIV_APU_T_CYCLES + 1) * DIV_APU_T_CYCLES;
         self.scheduler
             .borrow_mut()
@@ -142,7 +142,7 @@ impl Timer {
 
     fn read_counter(&self) -> u8 {
         match self.control.enabled() {
-            true => self.counter.wrapping_add((self.elapsed_cycles() - self.counter_cycles) as u8),
+            true => self.counter.wrapping_add((self.elapsed_ticks() - self.counter_ticks) as u8),
             false => self.counter,
         }
     }
@@ -161,7 +161,7 @@ impl Timer {
     pub fn set_speed(&mut self, speed: GbSpeed) {
         self.counter = self.read_counter();
         self.speed = speed;
-        self.divider = self.scheduler.borrow().timestamp();
+        self.divider = self.scheduler.borrow().elapsed_cycles();
         self.reset();
         self.schedule_frame_sequence();
     }

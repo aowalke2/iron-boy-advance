@@ -7,12 +7,12 @@ pub trait SystemEvent: Copy + Eq + Ord + Debug {
 #[derive(Debug, Clone, Eq)]
 struct Event<E: SystemEvent> {
     event_type: E,
-    time: usize,
+    timestamp: usize,
 }
 
 impl<E: SystemEvent> Ord for Event<E> {
     fn cmp(&self, other: &Self) -> Ordering {
-        (other.time, other.event_type.priority()).cmp(&(self.time, self.event_type.priority()))
+        (other.timestamp, other.event_type.priority()).cmp(&(self.timestamp, self.event_type.priority()))
     }
 }
 
@@ -29,14 +29,14 @@ impl<E: SystemEvent> PartialEq for Event<E> {
 }
 
 pub struct Scheduler<E: SystemEvent> {
-    time: usize,
+    elapsed_cycles: usize,
     events: BinaryHeap<Event<E>>,
 }
 
 impl<E: SystemEvent> Scheduler<E> {
     pub fn new() -> Scheduler<E> {
         Scheduler {
-            time: 0,
+            elapsed_cycles: 0,
             events: BinaryHeap::new(),
         }
     }
@@ -48,9 +48,9 @@ impl<E: SystemEvent> Scheduler<E> {
     pub fn pop(&mut self) -> Option<(E, usize)> {
         match self.events.peek() {
             Some(event) => {
-                if self.time >= event.time {
+                if self.elapsed_cycles >= event.timestamp {
                     let event = self.events.pop().unwrap_or_else(|| unreachable!());
-                    Some((event.event_type, event.time))
+                    Some((event.event_type, event.timestamp))
                 } else {
                     None
                 }
@@ -72,36 +72,33 @@ impl<E: SystemEvent> Scheduler<E> {
         let (event_type, delta_time) = event;
         let event = Event {
             event_type,
-            time: self.time + delta_time,
+            timestamp: self.elapsed_cycles + delta_time,
         };
         self.events.push(event);
     }
 
     pub fn schedule_at_timestamp(&mut self, event_type: E, timestamp: usize) {
-        self.events.push(Event {
-            event_type,
-            time: timestamp,
-        });
+        self.events.push(Event { event_type, timestamp });
     }
 
     fn cycles_until_next_event(&self) -> usize {
         if let Some(event) = self.events.peek() {
-            event.time.saturating_sub(self.time)
+            event.timestamp.saturating_sub(self.elapsed_cycles)
         } else {
             0
         }
     }
 
     pub fn step(&mut self, cycles: usize) {
-        self.time += cycles;
+        self.elapsed_cycles += cycles;
     }
 
     pub fn step_to_next_event(&mut self) {
-        self.time += self.cycles_until_next_event();
+        self.elapsed_cycles += self.cycles_until_next_event();
     }
 
-    pub fn timestamp(&self) -> usize {
-        self.time
+    pub fn elapsed_cycles(&self) -> usize {
+        self.elapsed_cycles
     }
 }
 

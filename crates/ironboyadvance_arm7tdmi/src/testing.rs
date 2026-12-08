@@ -211,7 +211,7 @@ impl MemoryInterface for TestBus {
         false
     }
 
-    fn timestamp(&self) -> usize {
+    fn elapsed_cycles(&self) -> usize {
         0
     }
 }

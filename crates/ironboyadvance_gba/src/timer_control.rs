@@ -55,7 +55,7 @@ pub struct Timer {
 
 impl Timer {
     pub fn new(id: usize, scheduler: Rc<RefCell<Scheduler<GbaEvent>>>) -> Self {
-        let start_time = scheduler.borrow().timestamp();
+        let start_time = scheduler.borrow().elapsed_cycles();
         Self {
             id,
             counter: 0,
@@ -68,7 +68,7 @@ impl Timer {
     }
 
     fn delta_time(&self) -> usize {
-        (self.scheduler.borrow().timestamp() - self.start_time) / self.control.prescaler()
+        (self.scheduler.borrow().elapsed_cycles() - self.start_time) / self.control.prescaler()
     }
 
     pub fn read_counter(&self) -> u16 {
@@ -122,7 +122,7 @@ impl Timer {
     }
 
     fn start(&mut self) {
-        let current_time = self.scheduler.borrow().timestamp();
+        let current_time = self.scheduler.borrow().elapsed_cycles();
         let prescalar = self.control.prescaler();
         let elapsed_time = current_time % prescalar;
 

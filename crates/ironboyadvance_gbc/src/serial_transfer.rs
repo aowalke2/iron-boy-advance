@@ -86,7 +86,7 @@ impl SerialTransfer {
     fn start_transfer(&mut self) {
         self.bits_remaining = BITS_TO_TRANSFER;
         self.transferred_byte = self.serial_transfer_data;
-        let timestamp = self.scheduler.borrow().timestamp();
+        let timestamp = self.scheduler.borrow().elapsed_cycles();
         self.schedule_bit_transfer(timestamp);
     }
 

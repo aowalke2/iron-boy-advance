@@ -138,8 +138,8 @@ impl MemoryInterface for SystemBus {
         self.halt_mode() == HaltMode::Halted
     }
 
-    fn timestamp(&self) -> usize {
-        self.scheduler.borrow().timestamp()
+    fn elapsed_cycles(&self) -> usize {
+        self.scheduler.borrow().elapsed_cycles()
     }
 }
 

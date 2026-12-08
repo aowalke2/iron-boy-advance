@@ -86,8 +86,8 @@ impl<I: MemoryInterface> MemoryInterface for Arm7tdmiCpu<I> {
         self.bus.halted()
     }
 
-    fn timestamp(&self) -> usize {
-        self.bus.timestamp()
+    fn elapsed_cycles(&self) -> usize {
+        self.bus.elapsed_cycles()
     }
 }
 
@@ -369,7 +369,7 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
 
         let cpu_snapshot = self.save_state();
         let halted = self.halted();
-        let timestamp = self.timestamp();
+        let timestamp = self.elapsed_cycles();
         let cpu_state = self.cpsr.state();
 
         if let Some(tracer) = &mut self.tracer {

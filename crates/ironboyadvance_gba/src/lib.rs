@@ -111,15 +111,15 @@ impl<E: ExecutionStrategy<SystemBus>> GameBoyAdvance<E> {
 
 impl<E: ExecutionStrategy<SystemBus>> System for GameBoyAdvance<E> {
     fn run(&mut self, cycles: usize, overshoot: usize) -> usize {
-        let start_time = self.scheduler.borrow().timestamp();
+        let start_time = self.scheduler.borrow().elapsed_cycles();
         let target = cycles.saturating_sub(overshoot);
         let end_time = start_time + target;
 
-        while self.scheduler.borrow().timestamp() < end_time {
+        while self.scheduler.borrow().elapsed_cycles() < end_time {
             self.cycle();
         }
 
-        let elapsed = self.scheduler.borrow().timestamp() - start_time;
+        let elapsed = self.scheduler.borrow().elapsed_cycles() - start_time;
         elapsed.saturating_sub(target)
     }
 
@@ -136,7 +136,7 @@ impl<E: ExecutionStrategy<SystemBus>> System for GameBoyAdvance<E> {
     }
 
     fn handle_pressed_buttons(&mut self, input: u16) {
-        let now = self.scheduler.borrow().timestamp();
+        let now = self.scheduler.borrow().elapsed_cycles();
         self.handle_pressed_buttons_at(now, input);
     }
 }
