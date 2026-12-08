@@ -38,13 +38,9 @@ mod rom_output {
 
 #[cfg(target_arch = "aarch64")]
 mod trace_compare {
-    use super::{
-        PROGRAM,
-        common::{
-            rom::build_rom,
-            trace::{assert_traces_match, trace_lines},
-        },
-    };
+    use super::{PROGRAM, common::rom::build_rom};
+    use ironboyadvance_execution_compare::compare;
+    use ironboyadvance_gba::CYCLES_PER_FRAME;
 
     const TRACED_FRAMES: usize = 2;
     const RELEASE_SEEN_REGISTER: usize = 2;
@@ -64,10 +60,13 @@ mod trace_compare {
 
     #[test]
     fn interpreter_and_jit_lines_match() {
-        let (interpreter_lines, jit_lines) = trace_lines(build_rom(PROGRAM), TRACED_FRAMES, &BUTTON_INPUTS);
-        assert_traces_match(&interpreter_lines, &jit_lines, TRACED_FRAMES);
-
-        let last_line = interpreter_lines.last().expect("no lines were traced");
+        let last_line = compare(
+            build_rom(PROGRAM),
+            Vec::new(),
+            &BUTTON_INPUTS,
+            TRACED_FRAMES * CYCLES_PER_FRAME,
+        )
+        .expect("failed to compare");
         assert_eq!(
             last_line.cpu_snapshot().general_registers()[RELEASE_SEEN_REGISTER],
             RELEASE_SEEN,

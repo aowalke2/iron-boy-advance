@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use ironboyadvance_arm7tdmi_interpreter::Interpreter;
 #[cfg(target_arch = "aarch64")]
 use ironboyadvance_arm7tdmi_jit::JitCompiler;
@@ -75,7 +73,7 @@ pub fn boot(
     match kind {
         Console::Gba => match execution_mode {
             ExecutionMode::Interpreter => Ok(Box::new(GameBoyAdvance::new(
-                PathBuf::from(rom_path),
+                rom_path.into(),
                 rom,
                 bios,
                 unix_seconds,
@@ -85,7 +83,7 @@ pub fn boot(
                 #[cfg(target_arch = "aarch64")]
                 {
                     Ok(Box::new(GameBoyAdvance::new(
-                        PathBuf::from(rom_path),
+                        rom_path.into(),
                         rom,
                         bios,
                         unix_seconds,
@@ -98,6 +96,6 @@ pub fn boot(
                 }
             }
         },
-        Console::Gb | Console::Gbc => Ok(Box::new(GameBoyColor::new(kind, PathBuf::from(rom_path), rom, bios)?)),
+        Console::Gb | Console::Gbc => Ok(Box::new(GameBoyColor::new(kind, rom_path.into(), rom, bios)?)),
     }
 }

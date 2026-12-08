@@ -34,7 +34,7 @@ pub struct Arm7tdmiCpu<I: MemoryInterface> {
     bus: I,
     #[getset(skip)]
     bios_loaded: bool,
-    #[getset(get = "pub")]
+    #[getset(get = "pub", get_mut = "pub")]
     tracer: Option<Tracer>,
 }
 

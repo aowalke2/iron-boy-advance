@@ -1806,10 +1806,10 @@ dependencies = [
 name = "ironboyadvance"
 version = "0.1.0"
 dependencies = [
- "ironboyadvance_arm7tdmi",
  "ironboyadvance_arm7tdmi_interpreter",
  "ironboyadvance_arm7tdmi_jit",
  "ironboyadvance_common",
+ "ironboyadvance_execution_compare",
  "ironboyadvance_gba",
  "ironboyadvance_gbc",
  "thiserror 2.0.21",
@@ -1846,6 +1846,17 @@ dependencies = [
 [[package]]
 name = "ironboyadvance_common"
 version = "0.1.0"
+
+[[package]]
+name = "ironboyadvance_execution_compare"
+version = "0.1.0"
+dependencies = [
+ "ironboyadvance_arm7tdmi",
+ "ironboyadvance_arm7tdmi_interpreter",
+ "ironboyadvance_arm7tdmi_jit",
+ "ironboyadvance_common",
+ "ironboyadvance_gba",
+]
 
 [[package]]
 name = "ironboyadvance_gba"

@@ -27,8 +27,8 @@ ironboyadvance_gba = { path = "../ironboyadvance_gba" }
 ironboyadvance_gbc = { path = "../ironboyadvance_gbc" }
 thiserror = { workspace = true }
 
-[dev-dependencies]
-ironboyadvance_arm7tdmi = { path = "../ironboyadvance_arm7tdmi" }
-
 [target.'cfg(target_arch = "aarch64")'.dependencies]
 ironboyadvance_arm7tdmi_jit = { path = "../ironboyadvance_arm7tdmi_jit" }
+
+[target.'cfg(target_arch = "aarch64")'.dev-dependencies]
+ironboyadvance_execution_compare = { path = "../ironboyadvance_execution_compare" }

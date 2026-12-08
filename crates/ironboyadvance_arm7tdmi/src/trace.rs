@@ -55,9 +55,7 @@ pub struct TraceLine {
     accesses: Vec<MemoryAccess>,
 }
 
-#[derive(Debug, Getters)]
 pub struct Tracer {
-    #[getset(get = "pub")]
     lines: Vec<TraceLine>,
 }
 
@@ -97,6 +95,10 @@ impl Tracer {
             let previous = *line.accesses.last().expect("Trace line always starts with an access");
             line.accesses.push(MemoryAccess::idle(previous));
         }
+    }
+
+    pub fn take_lines(&mut self) -> Vec<TraceLine> {
+        std::mem::take(&mut self.lines)
     }
 }
 

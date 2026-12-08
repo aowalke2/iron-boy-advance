@@ -1,6 +1,6 @@
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
-use ironboyadvance_arm7tdmi::{CPU_CLOCK_SPEED, ExecutionStrategy, cpu::Arm7tdmiCpu};
+use ironboyadvance_arm7tdmi::{CPU_CLOCK_SPEED, ExecutionStrategy, cpu::Arm7tdmiCpu, memory::MemoryInterface};
 use ironboyadvance_common::{
     scheduler::Scheduler,
     system::{System, SystemInspection},
@@ -101,10 +101,14 @@ impl<E: ExecutionStrategy<SystemBus>> GameBoyAdvance<E> {
         self.arm7tdmi.start_tracer();
     }
 
-    pub fn trace_lines(&self) -> &[TraceLine] {
-        match self.arm7tdmi.tracer() {
-            Some(tracer) => tracer.lines(),
-            None => &[],
+    pub fn elapsed_cycles(&self) -> usize {
+        self.arm7tdmi.elapsed_cycles()
+    }
+
+    pub fn trace_lines(&mut self) -> Vec<TraceLine> {
+        match self.arm7tdmi.tracer_mut() {
+            Some(tracer) => tracer.take_lines(),
+            None => vec![],
         }
     }
 }
