@@ -85,23 +85,46 @@ impl TestBus {
             false => TransactionKind::GeneralRead,
         };
         let transaction = self.transactions.pop_front().unwrap();
-        assert_eq!(kind, transaction.kind, "kind, opcode {:#010x}", self.opcode);
+        assert_eq!(
+            kind, transaction.kind,
+            "read transaction kind doesn't match for opcode {:#010x}",
+            self.opcode
+        );
         let address = match (kind, width) {
             (TransactionKind::InstructionRead, AccessWidth::HalfWord) => address & !1,
             (TransactionKind::InstructionRead, AccessWidth::Word) => address & !3,
             _ => address,
         };
-        assert_eq!(address, transaction.addr, "address, opcode {:#010x}", self.opcode);
+        assert_eq!(
+            address, transaction.addr,
+            "read address doesn't match for opcode {:#010x}",
+            self.opcode
+        );
         match width {
-            AccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::Byte => assert_eq!(
+                transaction.size,
+                Size::Byte,
+                "read size doesn't match for opcode {:#010x}",
+                self.opcode
+            ),
             AccessWidth::HalfWord => {
-                assert_eq!(transaction.size, Size::HalfWord, "size, opcode {:#010x}", self.opcode)
+                assert_eq!(
+                    transaction.size,
+                    Size::HalfWord,
+                    "read size doesn't match for opcode {:#010x}",
+                    self.opcode
+                )
             }
-            AccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::Word => assert_eq!(
+                transaction.size,
+                Size::Word,
+                "read size doesn't match for opcode {:#010x}",
+                self.opcode
+            ),
         }
         assert_eq!(
             access_pattern, transaction.access_pattern,
-            "access pattern, opcode {:#010x}",
+            "read access pattern doesn't match for opcode {:#010x}",
             self.opcode
         );
         transaction
@@ -109,19 +132,47 @@ impl TestBus {
 
     fn take_write_transaction(&mut self, address: u32, value: u32, access_pattern: u8, width: AccessWidth) -> Transaction {
         let transaction = self.transactions.pop_front().unwrap();
-        assert_eq!(TransactionKind::Write, transaction.kind, "kind, opcode {:#010x}", self.opcode);
-        assert_eq!(address, transaction.addr, "address, opcode {:#010x}", self.opcode);
-        assert_eq!(value, transaction.data, "data, opcode {:#010x}", self.opcode);
+        assert_eq!(
+            TransactionKind::Write,
+            transaction.kind,
+            "write transaction kind doesn't match for opcode {:#010x}",
+            self.opcode
+        );
+        assert_eq!(
+            address, transaction.addr,
+            "write address doesn't match for opcode {:#010x}",
+            self.opcode
+        );
+        assert_eq!(
+            value, transaction.data,
+            "write data doesn't match for opcode {:#010x}",
+            self.opcode
+        );
         match width {
-            AccessWidth::Byte => assert_eq!(transaction.size, Size::Byte, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::Byte => assert_eq!(
+                transaction.size,
+                Size::Byte,
+                "write size doesn't match for opcode {:#010x}",
+                self.opcode
+            ),
             AccessWidth::HalfWord => {
-                assert_eq!(transaction.size, Size::HalfWord, "size, opcode {:#010x}", self.opcode)
+                assert_eq!(
+                    transaction.size,
+                    Size::HalfWord,
+                    "write size doesn't match for opcode {:#010x}",
+                    self.opcode
+                )
             }
-            AccessWidth::Word => assert_eq!(transaction.size, Size::Word, "size, opcode {:#010x}", self.opcode),
+            AccessWidth::Word => assert_eq!(
+                transaction.size,
+                Size::Word,
+                "write size doesn't match for opcode {:#010x}",
+                self.opcode
+            ),
         }
         assert_eq!(
             access_pattern, transaction.access_pattern,
-            "access pattern, opcode {:#010x}",
+            "write access pattern doesn't match for opcode {:#010x}",
             self.opcode
         );
         transaction
@@ -315,35 +366,40 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
         block_cache_flush(strategy);
         strategy.cycle(&mut cpu);
 
-        assert_eq!(cpu.general_registers(), &final_state.r, "registers, opcode {:#010x}", opcode);
+        assert_eq!(
+            cpu.general_registers(),
+            &final_state.r,
+            "general registers don't match for opcode {:#010x}",
+            opcode
+        );
         assert_eq!(
             cpu.banked_registers_fiq(),
             &final_state.r_fiq,
-            "fiq registers, opcode {:#010x}",
+            "fiq registers don't match for opcode {:#010x}",
             opcode
         );
         assert_eq!(
             cpu.banked_registers_svc(),
             &final_state.r_svc,
-            "svc registers, opcode {:#010x}",
+            "svc registers don't match for opcode {:#010x}",
             opcode
         );
         assert_eq!(
             cpu.banked_registers_abt(),
             &final_state.r_abt,
-            "abt registers, opcode {:#010x}",
+            "abt registers don't match for opcode {:#010x}",
             opcode
         );
         assert_eq!(
             cpu.banked_registers_irq(),
             &final_state.r_irq,
-            "irq registers, opcode {:#010x}",
+            "irq registers don't match for opcode {:#010x}",
             opcode
         );
         assert_eq!(
             cpu.banked_registers_und(),
             &final_state.r_und,
-            "und registers, opcode {:#010x}",
+            "und registers don't match for opcode {:#010x}",
             opcode
         );
         assert_eq!(
@@ -351,7 +407,7 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
             final_state
                 .spsr
                 .map(|x| ProgramStatusRegister::from_bits_with_defaults(x).into_bits()),
-            "spsrs, opcode {:#010x}",
+            "spsrs don't match for opcode {:#010x}",
             opcode
         );
 
@@ -367,13 +423,23 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
         if is_mutliply {
             actual.set_carry(expected.carry());
         }
-        assert_eq!(expected.into_bits(), actual.into_bits(), "cpsr, opcode {:#010x}", opcode);
+        assert_eq!(
+            expected.into_bits(),
+            actual.into_bits(),
+            "cpsr doesn't match for opcode {:#010x}",
+            opcode
+        );
 
-        assert_eq!(cpu.pipeline(), &final_state.pipeline, "pipeline, opcode {:#010x}", opcode);
+        assert_eq!(
+            cpu.pipeline(),
+            &final_state.pipeline,
+            "pipeline doesn't match for opcode {:#010x}",
+            opcode
+        );
 
         assert!(
             cpu.bus().transactions.is_empty(),
-            "leftover transactions, opcode {:#010x}",
+            "expected transactions left unused for opcode {:#010x}",
             opcode
         )
     }
