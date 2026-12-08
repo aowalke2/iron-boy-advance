@@ -7,6 +7,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+use ironboyadvance::RECORDING_UNIX_SECONDS;
 use ironboyadvance_arm7tdmi_interpreter::Interpreter;
 use ironboyadvance_arm7tdmi_jit::JitCompiler;
 use ironboyadvance_gba::{CYCLES_PER_FRAME, GameBoyAdvance, TraceLine};
@@ -15,7 +16,6 @@ use crate::report::assert_lines_match;
 
 mod report;
 
-const BASE_UNIX_SECONDS: u64 = 1767225600;
 const PROGRESS_CYCLES: usize = 600 * CYCLES_PER_FRAME;
 
 static TEMP_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -42,7 +42,7 @@ pub fn compare(
         interpreter_directory.join("program.gba"),
         rom_buffer.clone(),
         bios_buffer.clone(),
-        BASE_UNIX_SECONDS,
+        RECORDING_UNIX_SECONDS,
         Interpreter::new(),
     )?;
 
@@ -50,7 +50,7 @@ pub fn compare(
         jit_directory.join("program.gba"),
         rom_buffer,
         bios_buffer,
-        BASE_UNIX_SECONDS,
+        RECORDING_UNIX_SECONDS,
         JitCompiler::new()?,
     )?;
 

@@ -1,4 +1,8 @@
-use std::{collections::HashMap, path::Path, sync::Arc};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use ironboyadvance::GBA_VIEWPORT;
 use winit::{
@@ -11,10 +15,10 @@ use winit::{
 };
 
 use crate::{
-    BASE_TITLE,
+    BASE_TITLE, LaunchOptions,
     audio::{self, AudioSink},
     config::Config,
-    emulator::{self, Emulator, FpsTarget},
+    emulator::{self, Emulator, EmulatorLaunch, FpsTarget},
     input::{AppMenu, Controller, HotKey, KeypadTracker, MenuAction, build_menu, keycode_to_button, keycode_to_hotkey},
     video::{GpuContext, Overlays, ScreenshotNotice, save_screenshot},
     window::WindowState,
@@ -32,6 +36,7 @@ pub(crate) struct Application {
     config: Config,
     show_fps: bool,
     jit_compilation: bool,
+    record_inputs: Option<PathBuf>,
     fps_target: FpsTarget,
     screenshot: Option<ScreenshotNotice>,
     emulator: Option<Emulator>,
@@ -50,12 +55,14 @@ pub(crate) struct Application {
 }
 
 impl Application {
-    pub(crate) fn new(
-        rom_path: Option<String>,
-        config: Config,
-        proxy: EventLoopProxy<UserEvent>,
-        jit_compilation: bool,
-    ) -> Self {
+    pub(crate) fn new(options: LaunchOptions, config: Config, proxy: EventLoopProxy<UserEvent>) -> Self {
+        let LaunchOptions {
+            rom: rom_path,
+            jit: jit_compilation,
+            record_inputs,
+            ..
+        } = options;
+
         let (_audio_stream, audio_sink) = match audio::start() {
             Some(output) => (Some(output.stream), Some(output.sink)),
             None => (None, None),
@@ -65,6 +72,7 @@ impl Application {
             config,
             show_fps: false,
             jit_compilation,
+            record_inputs,
             fps_target: FpsTarget::Native,
             screenshot: None,
             emulator: None,
@@ -96,14 +104,14 @@ impl Application {
             }
         };
 
-        match Emulator::spawn(
-            rom_path.clone(),
+        let launch = EmulatorLaunch {
+            rom_path: rom_path.clone(),
             rom_buffer,
-            &self.config,
-            self.jit_compilation,
-            self.proxy.clone(),
-            self.audio_sink.take(),
-        ) {
+            jit_compilation: self.jit_compilation,
+            record_inputs: self.record_inputs.take(),
+        };
+
+        match Emulator::spawn(launch, &self.config, self.proxy.clone(), self.audio_sink.take()) {
             Ok(emulator) => {
                 emulator.set_fps(self.fps_target);
                 self.emulator = Some(emulator);
@@ -389,6 +397,12 @@ impl ApplicationHandler<UserEvent> for Application {
                     self.attach_to_main_window();
                 }
             }
+        }
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(emulator) = self.emulator.take() {
+            self.audio_sink = emulator.stop();
         }
     }
 

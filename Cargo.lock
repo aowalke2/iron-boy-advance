@@ -1806,6 +1806,7 @@ dependencies = [
 name = "ironboyadvance"
 version = "0.1.0"
 dependencies = [
+ "getset",
  "ironboyadvance_arm7tdmi_interpreter",
  "ironboyadvance_arm7tdmi_jit",
  "ironboyadvance_common",
@@ -1851,6 +1852,8 @@ version = "0.1.0"
 name = "ironboyadvance_execution_compare"
 version = "0.1.0"
 dependencies = [
+ "clap",
+ "ironboyadvance",
  "ironboyadvance_arm7tdmi",
  "ironboyadvance_arm7tdmi_interpreter",
  "ironboyadvance_arm7tdmi_jit",

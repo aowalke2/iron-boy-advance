@@ -1,5 +1,6 @@
 use std::{
     fs, io,
+    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU16, Ordering},
@@ -11,7 +12,9 @@ use std::{
 
 use chrono::Local;
 use getset::{CopyGetters, Getters};
-use ironboyadvance::{BootError, ExecutionMode, SystemInfo, Viewport, boot, detect_console, system_info};
+use ironboyadvance::{
+    BootError, ExecutionMode, RECORDING_UNIX_SECONDS, SystemInfo, Viewport, boot, detect_console, system_info,
+};
 use ringbuf::traits::{Observer, Producer};
 use winit::event_loop::EventLoopProxy;
 
@@ -20,7 +23,7 @@ use crate::{
     app::UserEvent,
     audio::{self, AudioSink},
     config::Config,
-    input::KEYPAD_IDLE,
+    input::{InputRecorder, KEYPAD_IDLE},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -103,6 +106,13 @@ impl Drop for PanicNotifier {
     }
 }
 
+pub(crate) struct EmulatorLaunch {
+    pub(crate) rom_path: String,
+    pub(crate) rom_buffer: Vec<u8>,
+    pub(crate) jit_compilation: bool,
+    pub(crate) record_inputs: Option<PathBuf>,
+}
+
 pub(crate) enum EmulatorCommand {
     SetPaused(bool),
     SetFps(FpsTarget),
@@ -128,13 +138,18 @@ pub(crate) struct Emulator {
 
 impl Emulator {
     pub(crate) fn spawn(
-        rom_path: String,
-        rom_buffer: Vec<u8>,
+        launch: EmulatorLaunch,
         config: &Config,
-        jit_compilation: bool,
         proxy: EventLoopProxy<UserEvent>,
         mut audio_sink: Option<AudioSink>,
     ) -> Result<Emulator, SpawnFailure> {
+        let EmulatorLaunch {
+            rom_path,
+            rom_buffer,
+            jit_compilation,
+            record_inputs,
+        } = launch;
+
         let kind = match detect_console(&rom_buffer) {
             Some(kind) => kind,
             None => {
@@ -146,6 +161,19 @@ impl Emulator {
         };
         let bios_buffer = match read_bios(config.bios(kind)) {
             Ok(bytes) => bytes,
+            Err(error) => {
+                return Err(SpawnFailure {
+                    error: error.into(),
+                    audio_sink,
+                });
+            }
+        };
+
+        let mut recorder = match record_inputs
+            .map(|path| InputRecorder::create(&path, &rom_buffer, &bios_buffer))
+            .transpose()
+        {
+            Ok(recorder) => recorder,
             Err(error) => {
                 return Err(SpawnFailure {
                     error: error.into(),
@@ -184,14 +212,12 @@ impl Emulator {
                 false => ExecutionMode::Interpreter,
             };
 
-            let mut system = match boot(
-                kind,
-                &emu_rom_path,
-                rom_buffer,
-                bios_buffer,
-                current_unix_seconds(),
-                execution_mode,
-            ) {
+            let (boot_rom_path, unix_seconds) = match recorder.as_ref() {
+                Some(recorder) => (recorder.rom_path(), RECORDING_UNIX_SECONDS),
+                None => (emu_rom_path, current_unix_seconds()),
+            };
+
+            let mut system = match boot(kind, &boot_rom_path, rom_buffer, bios_buffer, unix_seconds, execution_mode) {
                 Ok(system) => {
                     let _ = boot_tx.send(Ok(()));
                     system
@@ -229,7 +255,11 @@ impl Emulator {
                 }
 
                 if !paused {
-                    system.handle_pressed_buttons(emu_keypad.load(Ordering::Relaxed));
+                    let buttons = emu_keypad.load(Ordering::Relaxed);
+                    if let Some(recorder) = recorder.as_mut() {
+                        recorder.record_frame(buttons);
+                    }
+                    system.handle_pressed_buttons(buttons);
                     overshoot = system.run(cycles_per_frame, overshoot);
 
                     if !is_max_fps && let (Some(sink), Some(resampler)) = (audio_sink.as_mut(), resampler.as_mut()) {

@@ -33,5 +33,8 @@ dump mode encoding *flags:
   cargo run -q -p ironboyadvance_arm7tdmi_jit --bin dump -- {{mode}} {{encoding}}
   ./scripts/disasm.sh {{flags}}
 
-long-compare bios rom:
-  cargo run --release -p ironboyadvance_execution_compare --bin long_compare -- "{{bios}}" "{{rom}}"
+record-inputs bios rom name:
+  cargo run --release --bin IronBoyAdvance -- --bios "{{bios}}" --rom "{{rom}}" --record-inputs "input_recordings/{{name}}.txt"
+
+long-compare bios rom *flags:
+  cargo run --release -p ironboyadvance_execution_compare --bin long_compare -- "{{bios}}" "{{rom}}" {{flags}}

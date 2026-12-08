@@ -1,4 +1,6 @@
-use std::io;
+use std::{io, path::PathBuf};
+
+use clap::{ArgAction, Parser};
 use thiserror::Error;
 use winit::event_loop::EventLoop;
 
@@ -34,18 +36,28 @@ pub enum DesktopError {
     EmulatorThreadExited,
 }
 
-pub fn run(
-    rom_path: Option<String>,
-    bios_path: Option<String>,
+#[derive(Parser)]
+#[command(name = "Iron Boy Advance")]
+pub struct LaunchOptions {
+    #[arg(short, long)]
+    rom: Option<String>,
+    #[arg(short, long, required = false)]
+    bios: Option<String>,
+    #[arg(short, long, action = ArgAction::SetTrue, required = false)]
     debug: bool,
-    jit_compilation: bool,
-) -> Result<(), DesktopError> {
-    let log_guard = initialize_logger(debug);
+    #[arg(short, long, action = ArgAction::SetTrue, required = false)]
+    jit: bool,
+    #[arg(long, requires = "rom")]
+    record_inputs: Option<PathBuf>,
+}
+
+pub fn run(options: LaunchOptions) -> Result<(), DesktopError> {
+    let log_guard = initialize_logger(options.debug);
 
     let mut config = Config::load().unwrap_or_default();
 
-    if let Some(bios_path) = &bios_path {
-        let console = match rom_path.as_deref() {
+    if let Some(bios_path) = &options.bios {
+        let console = match options.rom.as_deref() {
             Some(path) => emulator::read_rom(path).ok().and_then(|rom| detect_console(&rom)),
             None => Some(Console::Gba),
         };
@@ -62,7 +74,7 @@ pub fn run(
 
     let event_loop = EventLoop::<UserEvent>::with_user_event().build()?;
     let proxy = event_loop.create_proxy();
-    let mut app = Application::new(rom_path, config, proxy, jit_compilation);
+    let mut app = Application::new(options, config, proxy);
     event_loop.run_app(&mut app)?;
 
     drop(log_guard);
