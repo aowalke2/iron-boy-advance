@@ -447,7 +447,7 @@ fn run_test_file<S: ExecutionStrategy<TestBus>>(
     Ok(())
 }
 
-pub fn run_single_step_tests<S: ExecutionStrategy<TestBus> + Default + Sync>(block_cache_flush: impl Fn(&mut S) + Sync) {
+pub fn run_single_step_tests<S: ExecutionStrategy<TestBus> + Default>(block_cache_flush: impl Fn(&mut S) + Sync) {
     let directory_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../external/arm7tdmi/v1");
     let directory = fs::read_dir(&directory_path).expect("Unable to access directory");
     let file_paths: Vec<PathBuf> = directory

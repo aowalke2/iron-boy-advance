@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use dynasmrt::{Assembler, AssemblyOffset, DynasmApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, AssemblyOffset, DynasmApi, Executor, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, CpuState, ExecutionStrategy, cpu::Arm7tdmiCpu, memory::MemoryInterface};
 use thiserror::Error;
 
@@ -42,22 +42,28 @@ pub trait JitInterface {
 
 pub struct JitCompiler {
     assembler: Assembler<Aarch64Relocation>,
+    executor: Executor,
     blocks: HashMap<(u32, CpuState), AssemblyOffset>,
+    buffer_start: Option<*const u8>,
 }
 
 impl JitCompiler {
     pub fn new() -> Result<Self, JitError> {
         let assembler = Assembler::<Aarch64Relocation>::new()?;
-        let blocks = HashMap::new();
-        Ok(Self { assembler, blocks })
+        let executor = assembler.reader();
+        Ok(Self {
+            assembler,
+            executor,
+            blocks: HashMap::new(),
+            buffer_start: None,
+        })
     }
 
     fn run<I: MemoryInterface + JitInterface>(&mut self, cpu: &mut Arm7tdmiCpu<I>, offset: AssemblyOffset) -> CpuAction {
-        let reader = self.assembler.reader();
-        let buffer = reader.lock();
-        let block: extern "C" fn(*mut Arm7tdmiCpu<I>) -> u32 = unsafe { std::mem::transmute(buffer.ptr(offset)) };
-
+        let start = self.buffer_start.expect("block run before any code was compiled");
+        let block: extern "C" fn(*mut Arm7tdmiCpu<I>) -> u32 = unsafe { std::mem::transmute(start.add(offset.0)) };
         let action = block(cpu as *mut _);
+
         if cpu.bus_mut().consume_watched_write() {
             self.flush_cache();
         }
@@ -70,6 +76,8 @@ impl JitCompiler {
 
     pub fn flush_cache(&mut self) {
         self.assembler = Assembler::<Aarch64Relocation>::new().expect("failed to allocate JIT executable memory");
+        self.executor = self.assembler.reader();
+        self.buffer_start = None;
         self.blocks.clear();
     }
 }
@@ -94,10 +102,11 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let address = pc.wrapping_sub(8);
-                let offset = *self
-                    .blocks
-                    .entry((address, cpu_state))
-                    .or_insert_with(|| compile_arm_block::<I>(&mut self.assembler, cpu, address, encoding));
+                let offset = *self.blocks.entry((address, cpu_state)).or_insert_with(|| {
+                    let offset = compile_arm_block::<I>(&mut self.assembler, cpu, address, encoding);
+                    self.buffer_start = Some(self.executor.lock().ptr(AssemblyOffset(0)));
+                    offset
+                });
 
                 match self.run(cpu, offset) {
                     CpuAction::Advance(access_pattern) => {
@@ -115,10 +124,11 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 cpu.set_pipeline([pipeline[1], next]);
 
                 let address = pc.wrapping_sub(4);
-                let offset = *self
-                    .blocks
-                    .entry((address, cpu_state))
-                    .or_insert_with(|| compile_thumb_block(&mut self.assembler, cpu, address, encoding));
+                let offset = *self.blocks.entry((address, cpu_state)).or_insert_with(|| {
+                    let offset = compile_thumb_block(&mut self.assembler, cpu, address, encoding);
+                    self.buffer_start = Some(self.executor.lock().ptr(AssemblyOffset(0)));
+                    offset
+                });
 
                 match self.run(cpu, offset) {
                     CpuAction::Advance(access_pattern) => {

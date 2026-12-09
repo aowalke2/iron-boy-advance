@@ -41,3 +41,7 @@ compare bios rom *flags:
 
 bench bios rom *flags:
   cargo run --release -p ironboyadvance_execution_compare --bin bench -- "{{bios}}" "{{rom}}" {{flags}}
+
+profile-bench bios rom *flags:
+  cargo build --release -p ironboyadvance_execution_compare --bin bench
+  samply record ./target/release/bench "{{bios}}" "{{rom}}" {{flags}}
