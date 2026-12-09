@@ -166,6 +166,8 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
         ; mov w0, w20
     }
     emit_epilogue(assembler);
+
+    assembler.commit().expect("failed to commit compiled code");
     start
 }
 

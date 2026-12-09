@@ -53,7 +53,6 @@ impl JitCompiler {
     }
 
     fn run<I: MemoryInterface + JitInterface>(&mut self, cpu: &mut Arm7tdmiCpu<I>, offset: AssemblyOffset) -> CpuAction {
-        self.assembler.commit().unwrap();
         let reader = self.assembler.reader();
         let buffer = reader.lock();
         let block: extern "C" fn(*mut Arm7tdmiCpu<I>) -> u32 = unsafe { std::mem::transmute(buffer.ptr(offset)) };
@@ -70,6 +69,7 @@ impl JitCompiler {
     }
 
     pub fn flush_cache(&mut self) {
+        self.assembler = Assembler::<Aarch64Relocation>::new().expect("failed to allocate JIT executable memory");
         self.blocks.clear();
     }
 }
