@@ -175,14 +175,22 @@ impl JitInterface for SystemBus {
         }
     }
 
-    fn consume_watched_write(&mut self) -> bool {
-        self.memory.consume_watched_write()
+    fn take_overwritten_addresses(&mut self) -> Vec<u32> {
+        self.memory.take_overwritten_addresses()
     }
 
     fn block_exit_pending(&mut self, irq_enabled: bool) -> bool {
-        self.memory.watched_write_pending()
+        self.memory.overwrite_pending()
             || self.halt_mode() == HaltMode::Halted
             || (irq_enabled && self.io_registers.interrupt_controller().interrupt_pending())
+    }
+
+    fn unmirrored_address(&self, address: u32) -> u32 {
+        match address & 0xFF000000 {
+            WRAM_BOARD_BASE => WRAM_BOARD_BASE | (address & 0x3FFFF),
+            WRAM_CHIP_BASE => WRAM_CHIP_BASE | (address & 0x7FFF),
+            _ => address,
+        }
     }
 }
 

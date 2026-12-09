@@ -1,4 +1,3 @@
-use ironboyadvance_arm7tdmi_jit::WATCHED_MEMORY_CHUNK_SIZE;
 use ironboyadvance_common::memory::SystemMemoryAccess;
 use tracing::debug;
 
@@ -8,9 +7,9 @@ const WRAM_CHIP_SIZE: usize = 0x8000;
 pub struct Memory {
     wram_board: Vec<u8>,
     wram_chip: Vec<u8>,
-    written_board_chunks: Vec<bool>,
-    written_chip_chunks: Vec<bool>,
-    dirty: bool,
+    watched_board_halfwords: Vec<bool>,
+    watched_chip_halfwords: Vec<bool>,
+    overwritten_addresses: Vec<u32>,
 }
 
 impl Memory {
@@ -18,9 +17,9 @@ impl Memory {
         Self {
             wram_board: vec![0; WRAM_BOARD_SIZE],
             wram_chip: vec![0; WRAM_CHIP_SIZE],
-            written_board_chunks: vec![false; WRAM_BOARD_SIZE / WATCHED_MEMORY_CHUNK_SIZE],
-            written_chip_chunks: vec![false; WRAM_CHIP_SIZE / WATCHED_MEMORY_CHUNK_SIZE],
-            dirty: false,
+            watched_board_halfwords: vec![false; WRAM_BOARD_SIZE / 2],
+            watched_chip_halfwords: vec![false; WRAM_CHIP_SIZE / 2],
+            overwritten_addresses: vec![],
         }
     }
 
@@ -28,33 +27,26 @@ impl Memory {
         match address {
             0x02000000..=0x02FFFFFF => {
                 let offset = (address & 0x3FFFF) as usize;
-                let start = offset / WATCHED_MEMORY_CHUNK_SIZE;
-                let end = (offset + length as usize - 1) / WATCHED_MEMORY_CHUNK_SIZE;
-                self.written_board_chunks[start..=end].fill(true);
+                let start = offset / 2;
+                let end = (offset + length as usize - 1) / 2;
+                self.watched_board_halfwords[start..=end].fill(true);
             }
             0x03000000..=0x03FFFFFF => {
                 let offset = (address & 0x7FFF) as usize;
-                let start = offset / WATCHED_MEMORY_CHUNK_SIZE;
-                let end = (offset + length as usize - 1) / WATCHED_MEMORY_CHUNK_SIZE;
-                self.written_chip_chunks[start..=end].fill(true);
+                let start = offset / 2;
+                let end = (offset + length as usize - 1) / 2;
+                self.watched_chip_halfwords[start..=end].fill(true);
             }
             _ => debug!("Cannot watch in this range {:08X}", address),
         }
     }
 
-    pub fn consume_watched_write(&mut self) -> bool {
-        if !self.dirty {
-            return false;
-        }
-
-        self.dirty = false;
-        self.written_board_chunks.fill(false);
-        self.written_chip_chunks.fill(false);
-        true
+    pub fn take_overwritten_addresses(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.overwritten_addresses)
     }
 
-    pub fn watched_write_pending(&self) -> bool {
-        self.dirty
+    pub fn overwrite_pending(&self) -> bool {
+        !self.overwritten_addresses.is_empty()
     }
 }
 
@@ -74,18 +66,20 @@ impl SystemMemoryAccess for Memory {
             0x02000000..=0x02FFFFFF => {
                 let offset = (address & 0x3FFFF) as usize;
                 let current_value = self.wram_board[offset];
-                let chunk = offset / WATCHED_MEMORY_CHUNK_SIZE;
-                if self.written_board_chunks[chunk] && current_value != value {
-                    self.dirty = true;
+                let halfword = offset / 2;
+                if self.watched_board_halfwords[halfword] && current_value != value {
+                    self.watched_board_halfwords[halfword] = false;
+                    self.overwritten_addresses.push(0x02000000 | (offset as u32 & !1));
                 }
                 self.wram_board[offset] = value;
             }
             0x03000000..=0x03FFFFFF => {
                 let offset = (address & 0x7FFF) as usize;
                 let current_value = self.wram_chip[offset];
-                let chunk = offset / WATCHED_MEMORY_CHUNK_SIZE;
-                if self.written_chip_chunks[chunk] && current_value != value {
-                    self.dirty = true;
+                let halfword = offset / 2;
+                if self.watched_chip_halfwords[halfword] && current_value != value {
+                    self.watched_chip_halfwords[halfword] = false;
+                    self.overwritten_addresses.push(0x03000000 | (offset as u32 & !1));
                 }
                 self.wram_chip[offset] = value;
             }

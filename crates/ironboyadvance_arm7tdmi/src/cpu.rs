@@ -15,6 +15,7 @@ use super::{CpuMode, CpuState, psr::ProgramStatusRegister};
 pub const SP: usize = 13;
 pub const LR: usize = 14;
 pub const PC: usize = 15;
+const NEVER_EXECUTED_OPCODE: u32 = 0xF000_0000;
 
 #[derive(Getters, MutGetters, Setters)]
 #[getset(get = "pub", set = "pub")]
@@ -102,7 +103,7 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             banked_registers_und: [0; 2], //r13 to r14
             spsrs: [ProgramStatusRegister::from_bits_with_defaults(0x13); 5],
             cpsr: ProgramStatusRegister::from_bits_with_defaults(0x13),
-            pipeline: [0; 2],
+            pipeline: [NEVER_EXECUTED_OPCODE; 2],
             next_access_pattern: AccessPattern::Instruction | AccessPattern::NonSequential,
             bus,
             bios_loaded,
@@ -113,6 +114,7 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
             true => {
                 cpu.cpsr.set_mode(CpuMode::Supervisor);
                 cpu.cpsr.set_irq_disable(true);
+                cpu.cpsr.set_fiq_disable(true);
             }
             false => {
                 cpu.general_registers[SP] = 0x03007F00;

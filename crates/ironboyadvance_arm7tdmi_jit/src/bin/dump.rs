@@ -45,12 +45,16 @@ impl JitInterface for DummyBus {
 
     fn watch_memory_range(&mut self, _address: u32, _length: u32) {}
 
-    fn consume_watched_write(&mut self) -> bool {
-        false
+    fn take_overwritten_addresses(&mut self) -> Vec<u32> {
+        vec![]
     }
 
     fn block_exit_pending(&mut self, _irq_enabled: bool) -> bool {
         false
+    }
+
+    fn unmirrored_address(&self, address: u32) -> u32 {
+        address
     }
 }
 

@@ -19,7 +19,13 @@ pub enum JitError {
 
 const PIPELINE_FLUSH: u32 = 0xFFFF_FFFF;
 const MAX_BLOCK_INSTRUCTIONS: u32 = 32;
-pub const WATCHED_MEMORY_CHUNK_SIZE: usize = 128;
+const MAX_CODE_BUFFER_SIZE: usize = 16 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CompiledBlock {
+    offset: AssemblyOffset,
+    end_address: u32,
+}
 
 pub trait Compile {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>);
@@ -34,15 +40,17 @@ pub trait JitInterface {
 
     fn watch_memory_range(&mut self, address: u32, length: u32);
 
-    fn consume_watched_write(&mut self) -> bool;
+    fn take_overwritten_addresses(&mut self) -> Vec<u32>;
 
     fn block_exit_pending(&mut self, irq_enabled: bool) -> bool;
+
+    fn unmirrored_address(&self, address: u32) -> u32;
 }
 
 pub struct JitCompiler {
     assembler: Assembler<Aarch64Relocation>,
     executor: Executor,
-    blocks: FxHashMap<(u32, CpuState), AssemblyOffset>,
+    blocks: FxHashMap<(u32, CpuState), CompiledBlock>,
     buffer_start: Option<*const u8>,
     compiled_with_tracing: bool,
 }
@@ -60,14 +68,10 @@ impl JitCompiler {
         })
     }
 
-    fn run<I: MemoryInterface + JitInterface>(&mut self, cpu: &mut Arm7tdmiCpu<I>, offset: AssemblyOffset) -> CpuAction {
+    fn run<I: MemoryInterface + JitInterface>(&mut self, cpu: &mut Arm7tdmiCpu<I>, block: CompiledBlock) -> CpuAction {
         let start = self.buffer_start.expect("block run before any code was compiled");
-        let block: extern "C" fn(*mut Arm7tdmiCpu<I>) -> u32 = unsafe { std::mem::transmute(start.add(offset.0)) };
-        let action = block(cpu as *mut _);
-
-        if cpu.bus_mut().consume_watched_write() {
-            self.flush_cache();
-        }
+        let run_block: extern "C" fn(*mut Arm7tdmiCpu<I>) -> u32 = unsafe { std::mem::transmute(start.add(block.offset.0)) };
+        let action = run_block(cpu as *mut _);
 
         match action {
             PIPELINE_FLUSH => CpuAction::PipelineFlush,
@@ -75,11 +79,38 @@ impl JitCompiler {
         }
     }
 
+    fn invalidate_overwritten_blocks<I: MemoryInterface + JitInterface>(&mut self, cpu: &mut Arm7tdmiCpu<I>) {
+        for address in cpu.bus_mut().take_overwritten_addresses() {
+            for index in 0..MAX_BLOCK_INSTRUCTIONS {
+                let start_address = (address & !3).wrapping_sub(index * 4);
+                let key = (start_address, CpuState::Arm);
+                if let Some(block) = self.blocks.get(&key)
+                    && address < block.end_address
+                {
+                    self.blocks.remove(&key);
+                }
+            }
+
+            for index in 0..MAX_BLOCK_INSTRUCTIONS {
+                let start_address = (address & !1).wrapping_sub(index * 2);
+                let key = (start_address, CpuState::Thumb);
+                if let Some(block) = self.blocks.get(&key)
+                    && address < block.end_address
+                {
+                    self.blocks.remove(&key);
+                }
+            }
+        }
+    }
+
     pub fn flush_cache(&mut self) {
+        self.blocks.clear();
+    }
+
+    fn reset(&mut self) {
         self.assembler = Assembler::<Aarch64Relocation>::new().expect("failed to allocate JIT executable memory");
         self.executor = self.assembler.reader();
         self.buffer_start = None;
-        self.blocks.clear();
     }
 }
 
@@ -91,6 +122,13 @@ impl Default for JitCompiler {
 
 impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
     fn cycle(&mut self, cpu: &mut Arm7tdmiCpu<I>) {
+        self.invalidate_overwritten_blocks(cpu);
+
+        if self.assembler.offset().0 >= MAX_CODE_BUFFER_SIZE {
+            self.flush_cache();
+            self.reset();
+        }
+
         let tracing = cpu.tracer().is_some();
         if tracing != self.compiled_with_tracing {
             self.flush_cache();
@@ -108,14 +146,14 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let next = cpu.fetch_arm_instruction(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
-                let address = pc.wrapping_sub(8);
-                let offset = *self.blocks.entry((address, cpu_state)).or_insert_with(|| {
-                    let offset = compile_arm_block::<I>(&mut self.assembler, cpu, address, encoding);
+                let start_address = cpu.bus().unmirrored_address(pc.wrapping_sub(8));
+                let block = *self.blocks.entry((start_address, cpu_state)).or_insert_with(|| {
+                    let block = compile_arm_block::<I>(&mut self.assembler, cpu, start_address, encoding);
                     self.buffer_start = Some(self.executor.lock().ptr(AssemblyOffset(0)));
-                    offset
+                    block
                 });
 
-                match self.run(cpu, offset) {
+                match self.run(cpu, block) {
                     CpuAction::Advance(access_pattern) => {
                         cpu.advance_pc_arm();
                         cpu.set_next_access_pattern(access_pattern);
@@ -130,14 +168,14 @@ impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
                 let next = cpu.fetch_thumb_instruction(pc, next_access_pattern);
                 cpu.set_pipeline([pipeline[1], next]);
 
-                let address = pc.wrapping_sub(4);
-                let offset = *self.blocks.entry((address, cpu_state)).or_insert_with(|| {
-                    let offset = compile_thumb_block(&mut self.assembler, cpu, address, encoding);
+                let start_address = cpu.bus().unmirrored_address(pc.wrapping_sub(4));
+                let block = *self.blocks.entry((start_address, cpu_state)).or_insert_with(|| {
+                    let block = compile_thumb_block(&mut self.assembler, cpu, start_address, encoding);
                     self.buffer_start = Some(self.executor.lock().ptr(AssemblyOffset(0)));
-                    offset
+                    block
                 });
 
-                match self.run(cpu, offset) {
+                match self.run(cpu, block) {
                     CpuAction::Advance(access_pattern) => {
                         cpu.advance_pc_thumb();
                         cpu.set_next_access_pattern(access_pattern);

@@ -1,8 +1,8 @@
 use crate::{
-    Compile, JitInterface, MAX_BLOCK_INSTRUCTIONS, emit_action, emit_call, emit_epilogue, emit_immediate_32, emit_prologue,
-    guest,
+    Compile, CompiledBlock, JitInterface, MAX_BLOCK_INSTRUCTIONS, emit_action, emit_call, emit_epilogue, emit_immediate_32,
+    emit_prologue, guest,
 };
-use dynasmrt::{Assembler, AssemblyOffset, DynasmApi, DynasmLabelApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, DynasmApi, DynasmLabelApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{
     Condition, CpuAction,
     arm::{
@@ -107,7 +107,7 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
     cpu: &mut Arm7tdmiCpu<I>,
     address: u32,
     first_encoding: u32,
-) -> AssemblyOffset {
+) -> CompiledBlock {
     let start = assembler.offset();
     emit_prologue(assembler);
 
@@ -137,7 +137,12 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
             break;
         }
 
-        let Some(next_encoding) = cpu.bus_mut().peek_32(address.wrapping_add(4)) else {
+        let next_address = address.wrapping_add(4);
+        if cpu.bus().unmirrored_address(next_address) != next_address {
+            break;
+        }
+
+        let Some(next_encoding) = cpu.bus_mut().peek_32(next_address) else {
             break;
         };
 
@@ -154,7 +159,7 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
         }
         emit_call(assembler, guest::fetch_next_arm::<I> as *const ());
 
-        address = address.wrapping_add(4);
+        address = next_address;
         encoding = next_encoding;
         instruction = decode_arm(next_encoding);
         count += 1;
@@ -170,7 +175,11 @@ pub(crate) fn compile_arm_block<I: MemoryInterface + JitInterface>(
     emit_epilogue(assembler);
 
     assembler.commit().expect("failed to commit compiled code");
-    start
+
+    CompiledBlock {
+        offset: start,
+        end_address: start_address.wrapping_add(count * 4),
+    }
 }
 
 pub fn decode_arm(encoding: u32) -> ArmInstruction {
