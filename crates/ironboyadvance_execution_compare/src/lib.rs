@@ -7,20 +7,26 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-use ironboyadvance::RECORDING_UNIX_SECONDS;
-use ironboyadvance_arm7tdmi_interpreter::Interpreter;
-use ironboyadvance_arm7tdmi_jit::JitCompiler;
-use ironboyadvance_gba::{CYCLES_PER_FRAME, GameBoyAdvance, TraceLine};
+use clap::Parser;
+use ironboyadvance::InputRecording;
 
-use crate::report::assert_lines_match;
+mod bench;
+mod compare;
 
-mod report;
+pub use bench::bench;
+pub use compare::compare;
 
-const PROGRESS_CYCLES: usize = 600 * CYCLES_PER_FRAME;
+pub(crate) const IDLE_BUTTONS: u16 = 0x03FF;
+
+const DEFAULT_FRAMES: usize = 3600;
+const FRAMES_BETWEEN_PRESSES: usize = 30;
+const FRAMES_HELD: usize = 10;
+const A_PRESSED: u16 = IDLE_BUTTONS & !(1 << 0);
+const START_PRESSED: u16 = IDLE_BUTTONS & !(1 << 3);
 
 static TEMP_COUNT: AtomicUsize = AtomicUsize::new(0);
 
-fn fresh_temp_directory() -> io::Result<PathBuf> {
+pub(crate) fn fresh_temp_directory() -> io::Result<PathBuf> {
     let count = TEMP_COUNT.fetch_add(1, Ordering::Relaxed);
     let directory = env::temp_dir()
         .join("ironboyadvance-compare")
@@ -29,68 +35,44 @@ fn fresh_temp_directory() -> io::Result<PathBuf> {
     Ok(directory)
 }
 
-pub fn compare(
-    rom_buffer: Vec<u8>,
-    bios_buffer: Vec<u8>,
-    button_inputs: &[(usize, u16)],
-    end: usize,
-) -> Result<TraceLine, Box<dyn Error>> {
-    let interpreter_directory = fresh_temp_directory()?;
-    let jit_directory = fresh_temp_directory()?;
+#[derive(Parser)]
+pub struct RunOptions {
+    bios: String,
+    rom: String,
+    #[arg(long)]
+    inputs: Option<String>,
+}
 
-    let mut interpreter = GameBoyAdvance::new(
-        interpreter_directory.join("program.gba"),
-        rom_buffer.clone(),
-        bios_buffer.clone(),
-        RECORDING_UNIX_SECONDS,
-        Interpreter::new(),
-    )?;
+pub struct LoadedRun {
+    pub rom_buffer: Vec<u8>,
+    pub bios_buffer: Vec<u8>,
+    pub recording: InputRecording,
+}
 
-    let mut jit = GameBoyAdvance::new(
-        jit_directory.join("program.gba"),
-        rom_buffer,
-        bios_buffer,
-        RECORDING_UNIX_SECONDS,
-        JitCompiler::new()?,
-    )?;
+fn default_recording() -> InputRecording {
+    let changes = (0..DEFAULT_FRAMES)
+        .step_by(FRAMES_BETWEEN_PRESSES)
+        .zip([A_PRESSED, START_PRESSED].into_iter().cycle())
+        .flat_map(|(frame, buttons)| [(frame, buttons), (frame + FRAMES_HELD, IDLE_BUTTONS)])
+        .collect();
 
-    interpreter.start_tracer();
-    jit.start_tracer();
+    InputRecording::new(changes, DEFAULT_FRAMES)
+}
 
-    for &(timestamp, input) in button_inputs {
-        interpreter.handle_pressed_buttons_at(timestamp, input);
-        jit.handle_pressed_buttons_at(timestamp, input);
+impl RunOptions {
+    pub fn load(self) -> Result<LoadedRun, Box<dyn Error>> {
+        let bios_buffer = fs::read(self.bios)?;
+        let rom_buffer = fs::read(self.rom)?;
+        let recording = match self.inputs {
+            Some(path) => InputRecording::parse(&fs::read_to_string(path)?)?,
+            None => default_recording(),
+        };
+        recording.verify(&rom_buffer, &bios_buffer)?;
+
+        Ok(LoadedRun {
+            rom_buffer,
+            bios_buffer,
+            recording,
+        })
     }
-
-    let mut last_line: Option<TraceLine> = None;
-    let mut compared_lines = 0;
-    let mut next_progress = PROGRESS_CYCLES;
-    while jit.elapsed_cycles() < end {
-        jit.cycle();
-        while interpreter.elapsed_cycles() < jit.elapsed_cycles() {
-            interpreter.cycle();
-        }
-
-        let interpreter_lines = interpreter.trace_lines();
-        let jit_lines = jit.trace_lines();
-        assert_lines_match(last_line.as_ref(), &interpreter_lines, &jit_lines, compared_lines);
-        assert_eq!(
-            interpreter.elapsed_cycles(),
-            jit.elapsed_cycles(),
-            "elapsed cycles differ after position {compared_lines}"
-        );
-
-        compared_lines += interpreter_lines.len();
-        last_line = interpreter_lines.into_iter().last().or(last_line);
-
-        if jit.elapsed_cycles() >= next_progress {
-            println!("no mismatch after {} frames", jit.elapsed_cycles() / CYCLES_PER_FRAME);
-            next_progress += PROGRESS_CYCLES;
-        }
-    }
-
-    fs::remove_dir_all(interpreter_directory)?;
-    fs::remove_dir_all(jit_directory)?;
-
-    last_line.ok_or_else(|| "no lines were traced".into())
 }

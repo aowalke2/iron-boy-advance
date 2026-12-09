@@ -10,13 +10,13 @@ run-bios bios rom *flags:
 run-release bios rom *flags:
   cargo run --release --bin IronBoyAdvance -- --bios {{bios}} --rom "{{rom}}" {{flags}}
 
-profile bios rom:
+profile bios rom *flags:
   cargo build --release --bin IronBoyAdvance
-  samply record ./target/release/IronBoyAdvance --bios {{bios}} --rom "{{rom}}"
+  samply record ./target/release/IronBoyAdvance --bios {{bios}} --rom "{{rom}}" {{flags}}
 
-profile-dev bios rom:
+profile-dev bios rom *flags:
   cargo build --profile profiling --bin IronBoyAdvance
-  samply record ./target/profiling/IronBoyAdvance --bios {{bios}} --rom "{{rom}}"
+  samply record ./target/profiling/IronBoyAdvance --bios {{bios}} --rom "{{rom}}" {{flags}}
 
 # Disassemble a raw block dump (default /tmp/block.bin); --raw adds the hex encodings.
 disasm *args:
@@ -36,5 +36,8 @@ dump mode encoding *flags:
 record-inputs bios rom name:
   cargo run --release --bin IronBoyAdvance -- --bios "{{bios}}" --rom "{{rom}}" --record-inputs "input_recordings/{{name}}.txt"
 
-long-compare bios rom *flags:
-  cargo run --release -p ironboyadvance_execution_compare --bin long_compare -- "{{bios}}" "{{rom}}" {{flags}}
+compare bios rom *flags:
+  cargo run --release -p ironboyadvance_execution_compare --bin compare -- "{{bios}}" "{{rom}}" {{flags}}
+
+bench bios rom *flags:
+  cargo run --release -p ironboyadvance_execution_compare --bin bench -- "{{bios}}" "{{rom}}" {{flags}}
