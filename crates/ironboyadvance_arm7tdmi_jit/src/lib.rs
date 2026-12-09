@@ -44,6 +44,7 @@ pub struct JitCompiler {
     executor: Executor,
     blocks: FxHashMap<(u32, CpuState), AssemblyOffset>,
     buffer_start: Option<*const u8>,
+    compiled_with_tracing: bool,
 }
 
 impl JitCompiler {
@@ -55,6 +56,7 @@ impl JitCompiler {
             executor,
             blocks: FxHashMap::default(),
             buffer_start: None,
+            compiled_with_tracing: false,
         })
     }
 
@@ -89,6 +91,12 @@ impl Default for JitCompiler {
 
 impl<I: MemoryInterface + JitInterface> ExecutionStrategy<I> for JitCompiler {
     fn cycle(&mut self, cpu: &mut Arm7tdmiCpu<I>) {
+        let tracing = cpu.tracer().is_some();
+        if tracing != self.compiled_with_tracing {
+            self.flush_cache();
+            self.compiled_with_tracing = tracing;
+        }
+
         let pc = cpu.pc() & !0x1;
         let cpu_state = cpu.cpsr().state();
 
