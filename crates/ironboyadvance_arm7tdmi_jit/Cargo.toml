@@ -8,3 +8,4 @@ ironboyadvance_arm7tdmi = { path = "../ironboyadvance_arm7tdmi" }
 ironboyadvance_common = { path = "../ironboyadvance_common" }
 thiserror = { workspace = true }
 dynasmrt = "5.1.0"
+rustc-hash = "2.1.4"

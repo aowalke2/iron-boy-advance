@@ -1,7 +1,6 @@
-use std::collections::HashMap;
-
 use dynasmrt::{Assembler, AssemblyOffset, DynasmApi, Executor, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, CpuState, ExecutionStrategy, cpu::Arm7tdmiCpu, memory::MemoryInterface};
+use rustc_hash::FxHashMap;
 use thiserror::Error;
 
 use crate::{arm::compile_arm_block, thumb::compile_thumb_block};
@@ -43,7 +42,7 @@ pub trait JitInterface {
 pub struct JitCompiler {
     assembler: Assembler<Aarch64Relocation>,
     executor: Executor,
-    blocks: HashMap<(u32, CpuState), AssemblyOffset>,
+    blocks: FxHashMap<(u32, CpuState), AssemblyOffset>,
     buffer_start: Option<*const u8>,
 }
 
@@ -54,7 +53,7 @@ impl JitCompiler {
         Ok(Self {
             assembler,
             executor,
-            blocks: HashMap::new(),
+            blocks: FxHashMap::default(),
             buffer_start: None,
         })
     }
