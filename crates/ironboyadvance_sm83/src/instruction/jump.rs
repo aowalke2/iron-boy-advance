@@ -1,18 +1,12 @@
 use ironboyadvance_common::bits::BitOps;
 
-use crate::Condition;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
+use crate::{BranchCondition, Condition, JumpTarget};
 
 const JP_IMM16: u8 = 0xC3;
 const JP_HL: u8 = 0xE9;
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum JumpTarget {
-    Immediate(Option<Condition>),
-    Hl,
-}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Jump {
@@ -23,9 +17,9 @@ impl Jump {
     pub(crate) fn new(opcode: u8) -> Self {
         Self {
             target: match opcode {
-                JP_IMM16 => JumpTarget::Immediate(None),
+                JP_IMM16 => JumpTarget::Immediate(BranchCondition::Unconditional),
                 JP_HL => JumpTarget::Hl,
-                _ => JumpTarget::Immediate(Some(Condition::from(opcode.bits(3..=4)))),
+                _ => JumpTarget::Immediate(BranchCondition::Conditional(Condition::from(opcode.bits(3..=4)))),
             },
         }
     }
@@ -41,8 +35,8 @@ impl Instruction for Jump {
             JumpTarget::Immediate(condition) => {
                 let address = cpu.fetch_word();
                 let taken = match condition {
-                    Some(condition) => cpu.is_condition_met(condition),
-                    None => true,
+                    BranchCondition::Unconditional => true,
+                    BranchCondition::Conditional(condition) => cpu.is_condition_met(condition),
                 };
 
                 if taken {
@@ -59,8 +53,8 @@ impl Instruction for Jump {
             JumpTarget::Immediate(condition) => {
                 let value = cpu.fetch_word();
                 match condition {
-                    Some(condition) => format!("JP {},{:#04X}", condition, value),
-                    None => format!("JP {:#04X}", value),
+                    BranchCondition::Unconditional => format!("JP {:#04X}", value),
+                    BranchCondition::Conditional(condition) => format!("JP {},{:#04X}", condition, value),
                 }
             }
         }

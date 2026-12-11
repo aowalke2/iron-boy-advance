@@ -1,15 +1,9 @@
 use ironboyadvance_common::bits::BitOps;
 
-use crate::Register8;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum LoadRegisterSource {
-    Register(Register8),
-    Immediate,
-}
+use crate::{LoadRegisterSource, Register8};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LoadRegister {

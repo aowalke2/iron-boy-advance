@@ -1,17 +1,9 @@
 use ironboyadvance_common::bits::BitOps;
 
-use crate::R16Memory;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum AccumulatorAddressing {
-    Indirect(R16Memory),
-    Direct,
-    DirectHighPage,
-    IndirectHighPageC,
-}
+use crate::{AccumulatorAddressing, R16Memory};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LoadAccumulator {

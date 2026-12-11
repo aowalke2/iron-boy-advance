@@ -1,33 +1,25 @@
 use ironboyadvance_common::bits::BitOps;
 
-use crate::Condition;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
+use crate::{Condition, RetOpcode};
 
 const RET: u8 = 0xC9;
 const RETI: u8 = 0xD9;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Ret {
-    condition: Option<Condition>,
-    enables_interrupts: bool,
+    opcode: RetOpcode,
 }
 
 impl Ret {
     pub(crate) fn new(opcode: u8) -> Self {
-        match opcode {
-            RET => Self {
-                condition: None,
-                enables_interrupts: false,
-            },
-            RETI => Self {
-                condition: None,
-                enables_interrupts: true,
-            },
-            _ => Self {
-                condition: Some(Condition::from(opcode.bits(3..=4))),
-                enables_interrupts: false,
+        Self {
+            opcode: match opcode {
+                RET => RetOpcode::Return,
+                RETI => RetOpcode::ReturnFromInterrupt,
+                _ => RetOpcode::Conditional(Condition::from(opcode.bits(3..=4))),
             },
         }
     }
@@ -35,27 +27,26 @@ impl Ret {
 
 impl Instruction for Ret {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Sm83<I>) {
-        match self.condition {
-            Some(condition) => {
+        match self.opcode {
+            RetOpcode::Return => return_to_caller(cpu),
+            RetOpcode::ReturnFromInterrupt => {
+                return_to_caller(cpu);
+                cpu.set_interrupt_master_enable(true);
+            }
+            RetOpcode::Conditional(condition) => {
                 cpu.bus_mut().idle_cycle();
                 if cpu.is_condition_met(condition) {
                     return_to_caller(cpu);
-                }
-            }
-            None => {
-                return_to_caller(cpu);
-                if self.enables_interrupts {
-                    cpu.set_interrupt_master_enable(true);
                 }
             }
         }
     }
 
     fn disassemble<I: MemoryInterface>(&self, _cpu: &mut Sm83<I>) -> String {
-        match (self.condition, self.enables_interrupts) {
-            (Some(condition), _) => format!("RET {}", condition),
-            (None, true) => "RETI".to_string(),
-            (None, false) => "RET".to_string(),
+        match self.opcode {
+            RetOpcode::Return => "RET".to_string(),
+            RetOpcode::ReturnFromInterrupt => "RETI".to_string(),
+            RetOpcode::Conditional(condition) => format!("RET {}", condition),
         }
     }
 }

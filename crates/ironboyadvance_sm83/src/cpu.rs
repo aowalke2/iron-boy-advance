@@ -2,7 +2,11 @@ use getset::{Getters, MutGetters, Setters};
 
 use crate::{
     Condition, GbMode, HaltMode, R16Memory, Register8, Register16, Register16Stack,
-    instruction::{Instruction, SharpSm83InstructionFactory, generate_lut},
+    instruction::{
+        Instruction, Sm83InstructionFactory,
+        cb::{CbInstructionFactory, generate_cb_lut},
+        generate_lut,
+    },
     memory::{InterruptContext, MemoryInterface},
     registers::Registers,
 };
@@ -21,7 +25,9 @@ pub struct Sm83<I: MemoryInterface> {
     halt_bug: bool,
     interrupt_master_enable: bool,
     enable_interrupt_delay: u8,
-    lut: [SharpSm83InstructionFactory; 256],
+    lut: [Sm83InstructionFactory; 256],
+    #[getset(get = "pub(crate)")]
+    cb_lut: [CbInstructionFactory; 256],
 }
 
 impl<I: MemoryInterface> MemoryInterface for Sm83<I> {
@@ -72,6 +78,7 @@ impl<I: MemoryInterface> Sm83<I> {
             interrupt_master_enable: false,
             enable_interrupt_delay: 0,
             lut: generate_lut(),
+            cb_lut: generate_cb_lut(),
         }
     }
 

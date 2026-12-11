@@ -1,21 +1,21 @@
 use ironboyadvance_common::bits::BitOps;
 
-use crate::Condition;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
+use crate::{BranchCondition, Condition};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RelativeJump {
-    condition: Option<Condition>,
+    condition: BranchCondition,
 }
 
 impl RelativeJump {
     pub(crate) fn new(opcode: u8) -> Self {
         Self {
             condition: match opcode.bit(5) {
-                true => Some(Condition::from(opcode.bits(3..=4))),
-                false => None,
+                true => BranchCondition::Conditional(Condition::from(opcode.bits(3..=4))),
+                false => BranchCondition::Unconditional,
             },
         }
     }
@@ -26,8 +26,8 @@ impl Instruction for RelativeJump {
         let offset = cpu.fetch_byte() as i8;
 
         let taken = match self.condition {
-            Some(condition) => cpu.is_condition_met(condition),
-            None => true,
+            BranchCondition::Unconditional => true,
+            BranchCondition::Conditional(condition) => cpu.is_condition_met(condition),
         };
 
         if taken {
@@ -40,8 +40,8 @@ impl Instruction for RelativeJump {
     fn disassemble<I: MemoryInterface>(&self, cpu: &mut Sm83<I>) -> String {
         let value = cpu.fetch_byte();
         match self.condition {
-            Some(condition) => format!("JR {},{:#04X}", condition, value),
-            None => format!("JR {:#04X}", value),
+            BranchCondition::Unconditional => format!("JR {:#04X}", value),
+            BranchCondition::Conditional(condition) => format!("JR {},{:#04X}", condition, value),
         }
     }
 }

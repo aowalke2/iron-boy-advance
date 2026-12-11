@@ -4,13 +4,7 @@ use crate::alu;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
-use crate::{AluOpcode, Register8};
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum AluOperand {
-    Register(Register8),
-    Immediate,
-}
+use crate::{AluOpcode, AluOperand, Register8};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Alu8 {

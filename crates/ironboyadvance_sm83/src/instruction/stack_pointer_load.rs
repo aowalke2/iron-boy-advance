@@ -1,3 +1,4 @@
+use crate::StackPointerLoadOpcode;
 use crate::alu;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
@@ -5,13 +6,6 @@ use crate::memory::MemoryInterface;
 
 const LD_IMM16_SP: u8 = 0x08;
 const LD_HL_SP_PLUS_SIGNED_IMM8: u8 = 0xF8;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum StackPointerLoadOpcode {
-    DirectFromStackPointer,
-    HlFromAdjustedStackPointer,
-    StackPointerFromHl,
-}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct StackPointerLoad {

@@ -132,13 +132,11 @@ fn interrupt_time() {
 }
 
 #[test]
-
 fn dmg_sound() {
     assert_passed("external/gb-test-roms/dmg_sound/dmg_sound.gb", 4000);
 }
 
 #[test]
-
 fn cgb_sound() {
     assert_passed("external/gb-test-roms/cgb_sound/cgb_sound.gb", 4000);
 }

@@ -1,23 +1,23 @@
 use ironboyadvance_common::bits::BitOps;
 
-use crate::Condition;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
+use crate::{BranchCondition, Condition};
 
 const CALL_IMM16: u8 = 0xCD;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Call {
-    condition: Option<Condition>,
+    condition: BranchCondition,
 }
 
 impl Call {
     pub(crate) fn new(opcode: u8) -> Self {
         Self {
             condition: match opcode {
-                CALL_IMM16 => None,
-                _ => Some(Condition::from(opcode.bits(3..=4))),
+                CALL_IMM16 => BranchCondition::Unconditional,
+                _ => BranchCondition::Conditional(Condition::from(opcode.bits(3..=4))),
             },
         }
     }
@@ -27,8 +27,8 @@ impl Instruction for Call {
     fn execute<I: MemoryInterface>(&self, cpu: &mut Sm83<I>) {
         let address = cpu.fetch_word();
         let taken = match self.condition {
-            Some(condition) => cpu.is_condition_met(condition),
-            None => true,
+            BranchCondition::Unconditional => true,
+            BranchCondition::Conditional(condition) => cpu.is_condition_met(condition),
         };
 
         if taken {
@@ -41,8 +41,8 @@ impl Instruction for Call {
     fn disassemble<I: MemoryInterface>(&self, cpu: &mut Sm83<I>) -> String {
         let value = cpu.fetch_word();
         match self.condition {
-            Some(condition) => format!("CALL {},{:#04X}", condition, value),
-            None => format!("CALL {:#04X}", value),
+            BranchCondition::Unconditional => format!("CALL {:#04X}", value),
+            BranchCondition::Conditional(condition) => format!("CALL {},{:#04X}", condition, value),
         }
     }
 }

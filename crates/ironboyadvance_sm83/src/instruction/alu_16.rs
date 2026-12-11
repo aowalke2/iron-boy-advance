@@ -1,20 +1,12 @@
 use ironboyadvance_common::bits::BitOps;
 
-use crate::Register16;
 use crate::alu;
 use crate::cpu::Sm83;
 use crate::instruction::Instruction;
 use crate::memory::MemoryInterface;
+use crate::{Alu16Opcode, Register16};
 
 const ADD_SP_SIGNED_IMM8: u8 = 0xE8;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Alu16Opcode {
-    Increment(Register16),
-    Decrement(Register16),
-    AddToHl(Register16),
-    AddToStackPointer,
-}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Alu16 {

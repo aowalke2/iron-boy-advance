@@ -356,3 +356,57 @@ impl fmt::Display for BitOpcode {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum LoadRegisterSource {
+    Register(Register8),
+    Immediate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum AccumulatorAddressing {
+    Indirect(R16Memory),
+    Direct,
+    DirectHighPage,
+    IndirectHighPageC,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum StackPointerLoadOpcode {
+    DirectFromStackPointer,
+    HlFromAdjustedStackPointer,
+    StackPointerFromHl,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Alu16Opcode {
+    Increment(Register16),
+    Decrement(Register16),
+    AddToHl(Register16),
+    AddToStackPointer,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum AluOperand {
+    Register(Register8),
+    Immediate,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum JumpTarget {
+    Immediate(BranchCondition),
+    Hl,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum BranchCondition {
+    Unconditional,
+    Conditional(Condition),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum RetOpcode {
+    Return,
+    ReturnFromInterrupt,
+    Conditional(Condition),
+}
