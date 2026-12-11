@@ -1,8 +1,8 @@
-use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{AluOperationsOpcode, CpuAction, memory::MemoryInterface, thumb::AluOperations};
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, guest};
+use crate::{Compile, emit_action, emit_call, emit_register, emit_set_register, guest};
 
 impl Compile for AluOperations {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -12,22 +12,10 @@ impl Compile for AluOperations {
         let opcode: AluOperationsOpcode = self.opcode().into();
         let mut action = CpuAction::Advance(AccessPattern::Instruction | AccessPattern::Sequential);
 
+        emit_register::<I>(assembler, rd, 20);
+        emit_register::<I>(assembler, rs, 21);
         dynasm! { assembler
             ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rd
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w20, w0
-            ; mov x0, x19
-            ; mov w1, #rs
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w21, w0
             ; mov x0, x19
         }
         emit_call(assembler, guest::cpsr_carry::<I> as *const ());
@@ -173,13 +161,7 @@ impl Compile for AluOperations {
         }
 
         if !matches!(opcode, TST | CMP | CMN) {
-            dynasm! { assembler
-                ; .arch aarch64
-                ; mov x0, x19
-                ; mov w1, #rd
-                ; mov w2, w20
-            }
-            emit_call(assembler, guest::set_register::<I> as *const ());
+            emit_set_register::<I>(assembler, rd, 20);
         }
 
         emit_action(assembler, action);

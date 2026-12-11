@@ -5,7 +5,7 @@ use ironboyadvance_arm7tdmi::{
 
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
+use crate::{Compile, emit_action, emit_call, emit_immediate_32, emit_register, emit_set_register, guest};
 
 impl Compile for SingleDataTransfer {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -18,30 +18,12 @@ impl Compile for SingleDataTransfer {
         let byte = self.byte();
         let updates_base = self.write_back() || !pre_index;
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rn
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w20, w0
-        }
+        emit_register::<I>(assembler, rn, 20);
 
         match self.is_immediate() {
             true => emit_immediate_32(assembler, 21, self.immediate()),
             false => {
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov x0, x19
-                    ; mov w1, #rm
-                }
-                emit_call(assembler, guest::register::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov w21, w0
-                }
+                emit_register::<I>(assembler, rm, 21);
 
                 dynasm! { assembler
                     ; .arch aarch64
@@ -112,25 +94,10 @@ impl Compile for SingleDataTransfer {
                     ; mov x0, x19
                 }
                 emit_call(assembler, guest::idle_cycle::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov x0, x19
-                    ; mov w1, #rd
-                    ; mov w2, w22
-                }
-                emit_call(assembler, guest::set_register::<I> as *const ());
+                emit_set_register::<I>(assembler, rd, 22);
             }
             false => {
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov x0, x19
-                    ; mov w1, #rd
-                }
-                emit_call(assembler, guest::register::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov w22, w0
-                }
+                emit_register::<I>(assembler, rd, 22);
                 if rd as usize == PC {
                     dynasm! { assembler
                         ; .arch aarch64
@@ -189,23 +156,10 @@ fn emit_write_back<I: MemoryInterface>(assembler: &mut Assembler<Aarch64Relocati
         }
     }
 
+    emit_register::<I>(assembler, rn, 20);
     dynasm! { assembler
         ; .arch aarch64
-        ; mov x0, x19
-        ; mov w1, #rn
-    }
-    emit_call(assembler, guest::register::<I> as *const ());
-    dynasm! { assembler
-        ; .arch aarch64
-        ; mov w20, w0
         ; add w20, w20, w21
     }
-
-    dynasm! { assembler
-        ; .arch aarch64
-        ; mov x0, x19
-        ; mov w1, #rn
-        ; mov w2, w20
-    }
-    emit_call(assembler, guest::set_register::<I> as *const ());
+    emit_set_register::<I>(assembler, rn, 20);
 }

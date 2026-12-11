@@ -7,7 +7,7 @@ use ironboyadvance_arm7tdmi::{
 };
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, guest};
+use crate::{Compile, emit_action, emit_call, emit_register, emit_set_register, guest};
 
 impl Compile for PushPopRegisters {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -15,16 +15,7 @@ impl Compile for PushPopRegisters {
         let register_list: Vec<u32> = (0..8).filter(|&i| (register_list_bits >> i) & 1 == 1).collect();
         let store_lr_load_pc = self.store_lr_load_pc();
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #SP as u32
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w20, w0
-        }
+        emit_register::<I>(assembler, SP as u32, 20);
 
         let mut access_pattern = AccessPattern::NonSequential;
         match self.load() {
@@ -37,19 +28,12 @@ impl Compile for PushPopRegisters {
                         ; mov w2, #access_pattern as u32
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
+                    emit_set_register::<I>(assembler, PC as u32, 0);
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; mov w1, w0
-                        ; mov x0, x19
+                        ; add w21, w20, #64
                     }
-                    emit_call(assembler, guest::set_pc::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; mov x0, x19
-                        ; mov w1, #SP as u32
-                        ; add w2, w20, #64
-                    }
-                    emit_call(assembler, guest::set_register::<I> as *const ());
+                    emit_set_register::<I>(assembler, SP as u32, 21);
                     dynasm! { assembler
                         ; .arch aarch64
                         ; mov x0, x19
@@ -67,13 +51,7 @@ impl Compile for PushPopRegisters {
                         ; mov w2, #access_pattern as u32
                     }
                     emit_call(assembler, guest::load_32::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; mov w2, w0
-                        ; mov x0, x19
-                        ; mov w1, #*register
-                    }
-                    emit_call(assembler, guest::set_register::<I> as *const ());
+                    emit_set_register::<I>(assembler, *register, 0);
                     dynasm! { assembler
                         ; .arch aarch64
                         ; add w20, w20, #4
@@ -91,18 +69,14 @@ impl Compile for PushPopRegisters {
                     emit_call(assembler, guest::load_32::<I> as *const ());
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; and w2, w0, #0xfffffffe
-                        ; mov x0, x19
-                        ; mov w1, #PC as u32
+                        ; and w0, w0, #0xfffffffe
                     }
-                    emit_call(assembler, guest::set_register::<I> as *const ());
+                    emit_set_register::<I>(assembler, PC as u32, 0);
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; mov x0, x19
-                        ; mov w1, #SP as u32
-                        ; add w2, w20, #4
+                        ; add w21, w20, #4
                     }
-                    emit_call(assembler, guest::set_register::<I> as *const ());
+                    emit_set_register::<I>(assembler, SP as u32, 21);
                     dynasm! { assembler
                         ; .arch aarch64
                         ; mov x0, x19
@@ -122,32 +96,19 @@ impl Compile for PushPopRegisters {
                     ; mov x0, x19
                 }
                 emit_call(assembler, guest::idle_cycle::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov x0, x19
-                    ; mov w1, #SP as u32
-                    ; mov w2, w20
-                }
-                emit_call(assembler, guest::set_register::<I> as *const ());
+                emit_set_register::<I>(assembler, SP as u32, 20);
             }
             false => {
                 if register_list.is_empty() && !store_lr_load_pc {
                     dynasm! { assembler
                         ; .arch aarch64
                         ; sub w20, w20, #64
-                        ; mov x0, x19
-                        ; mov w1, #SP as u32
-                        ; mov w2, w20
                     }
-                    emit_call(assembler, guest::set_register::<I> as *const ());
+                    emit_set_register::<I>(assembler, SP as u32, 20);
+                    emit_register::<I>(assembler, PC as u32, 2);
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; mov x0, x19
-                    }
-                    emit_call(assembler, guest::pc::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; add w2, w0, #2
+                        ; add w2, w2, #2
                         ; mov x0, x19
                         ; mov w1, w20
                         ; mov w3, #access_pattern as u32
@@ -167,22 +128,13 @@ impl Compile for PushPopRegisters {
                 dynasm! { assembler
                     ; .arch aarch64
                     ; sub w20, w20, #transfer_bytes
-                    ; mov x0, x19
-                    ; mov w1, #SP as u32
-                    ; mov w2, w20
                 }
-                emit_call(assembler, guest::set_register::<I> as *const ());
+                emit_set_register::<I>(assembler, SP as u32, 20);
 
                 for register in register_list.iter() {
+                    emit_register::<I>(assembler, *register, 2);
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; mov x0, x19
-                        ; mov w1, #*register
-                    }
-                    emit_call(assembler, guest::register::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; mov w2, w0
                         ; mov x0, x19
                         ; mov w1, w20
                         ; mov w3, #access_pattern as u32
@@ -196,15 +148,9 @@ impl Compile for PushPopRegisters {
                 }
 
                 if store_lr_load_pc {
+                    emit_register::<I>(assembler, LR as u32, 2);
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; mov x0, x19
-                        ; mov w1, #LR as u32
-                    }
-                    emit_call(assembler, guest::register::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; mov w2, w0
                         ; mov x0, x19
                         ; mov w1, w20
                         ; mov w3, #access_pattern as u32

@@ -250,3 +250,52 @@ fn emit_immediate_32(assembler: &mut Assembler<Aarch64Relocation>, register: u8,
         ; movk W(register), #high, lsl #16
     }
 }
+
+#[allow(clippy::useless_conversion)]
+fn emit_register<I: MemoryInterface>(assembler: &mut Assembler<Aarch64Relocation>, guest_register: u32, destination: u8) {
+    match guest_register {
+        0..=7 | 15 => {
+            let offset = Arm7tdmiCpu::<I>::general_register_offset(guest_register as usize) as u32;
+            dynasm! { assembler
+                ; .arch aarch64
+                ; ldr W(destination), [x19, #offset]
+            }
+        }
+        8..=14 => {
+            dynasm! { assembler
+                ; .arch aarch64
+                ; mov x0, x19
+                ; mov w1, #guest_register
+            }
+            emit_call(assembler, guest::register::<I> as *const ());
+            dynasm! { assembler
+                ; .arch aarch64
+                ; mov W(destination), w0
+            }
+        }
+        _ => panic!("register out of range"),
+    }
+}
+
+#[allow(clippy::useless_conversion)]
+fn emit_set_register<I: MemoryInterface>(assembler: &mut Assembler<Aarch64Relocation>, guest_register: u32, source: u8) {
+    match guest_register {
+        0..=7 | 15 => {
+            let offset = Arm7tdmiCpu::<I>::general_register_offset(guest_register as usize) as u32;
+            dynasm! { assembler
+                ; .arch aarch64
+                ; str W(source), [x19, #offset]
+            }
+        }
+        8..=14 => {
+            dynasm! { assembler
+                ; .arch aarch64
+                ; mov w2, W(source)
+                ; mov x0, x19
+                ; mov w1, #guest_register
+            }
+            emit_call(assembler, guest::set_register::<I> as *const ());
+        }
+        _ => panic!("register out of range"),
+    }
+}

@@ -1,9 +1,9 @@
-use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, arm::Multiply, cpu::PC, memory::MemoryInterface};
 
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, guest};
+use crate::{Compile, emit_action, emit_call, emit_register, emit_set_register, guest};
 
 impl Compile for Multiply {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -12,30 +12,12 @@ impl Compile for Multiply {
         let rs = self.rs() as u32;
         let rn = self.rn() as u32;
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rm
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w20, w0
-        }
+        emit_register::<I>(assembler, rm, 20);
         if rm as usize == PC {
             dynasm! { assembler ; .arch aarch64 ; add w20, w20, #4 }
         }
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rs
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w21, w0
-        }
+        emit_register::<I>(assembler, rs, 21);
         if rs as usize == PC {
             dynasm! { assembler ; .arch aarch64 ; add w21, w21, #4 }
         }
@@ -49,16 +31,7 @@ impl Compile for Multiply {
         emit_call(assembler, guest::multiplier_array_cycles::<I> as *const ());
 
         if self.accumulate() {
-            dynasm! { assembler
-                ; .arch aarch64
-                ; mov x0, x19
-                ; mov w1, #rn
-            }
-            emit_call(assembler, guest::register::<I> as *const ());
-            dynasm! { assembler
-                ; .arch aarch64
-                ; mov w22, w0
-            }
+            emit_register::<I>(assembler, rn, 22);
             if rn as usize == PC {
                 dynasm! { assembler ; .arch aarch64 ; add w22, w22, #4 }
             }
@@ -86,13 +59,7 @@ impl Compile for Multiply {
             emit_call(assembler, guest::set_cpsr_zero::<I> as *const ());
         }
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rd
-            ; mov w2, w20
-        }
-        emit_call(assembler, guest::set_register::<I> as *const ());
+        emit_set_register::<I>(assembler, rd, 20);
         dynasm! { assembler
             ; .arch aarch64
             ; mov x0, x19

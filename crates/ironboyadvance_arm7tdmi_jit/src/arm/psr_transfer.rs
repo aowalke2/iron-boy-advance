@@ -1,9 +1,9 @@
-use dynasmrt::{Assembler, DynasmApi, DynasmLabelApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, DynasmLabelApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, arm::PsrTransfer, memory::MemoryInterface};
 
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
+use crate::{Compile, emit_action, emit_call, emit_immediate_32, emit_register, emit_set_register, guest};
 
 impl Compile for PsrTransfer {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -24,13 +24,7 @@ impl Compile for PsrTransfer {
                     false => emit_call(assembler, guest::cpsr::<I> as *const ()),
                     true => emit_call(assembler, guest::spsr::<I> as *const ()),
                 };
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov w2, w0
-                    ; mov x0, x19
-                    ; mov w1, #rd
-                }
-                emit_call(assembler, guest::set_register::<I> as *const ());
+                emit_set_register::<I>(assembler, rd, 0);
             }
             false => {
                 let forces_mode_bit = !is_spsr && mask & 0xFF != 0;
@@ -43,15 +37,7 @@ impl Compile for PsrTransfer {
                         emit_immediate_32(assembler, 20, operand);
                     }
                     false => {
-                        dynasm! { assembler
-                            ; .arch aarch64
-                            ; mov w1, #rm
-                        }
-                        emit_call(assembler, guest::register::<I> as *const ());
-                        dynasm! { assembler
-                            ; .arch aarch64
-                            ; mov w20, w0
-                        }
+                        emit_register::<I>(assembler, rm, 20);
                         if forces_mode_bit {
                             dynasm! { assembler
                                 ; .arch aarch64

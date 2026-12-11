@@ -12,11 +12,27 @@ use crate::{
 
 use super::{CpuMode, CpuState, psr::ProgramStatusRegister};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Getters)]
+#[getset(get = "pub")]
+pub struct CpuSnapshot {
+    general_registers: [u32; 16],
+    banked_registers_fiq: [u32; 7],
+    banked_registers_svc: [u32; 2],
+    banked_registers_abt: [u32; 2],
+    banked_registers_irq: [u32; 2],
+    banked_registers_und: [u32; 2],
+    spsrs: [u32; 5],
+    cpsr: u32,
+    pipeline: [u32; 2],
+    next_access_pattern: u8,
+}
+
 pub const SP: usize = 13;
 pub const LR: usize = 14;
 pub const PC: usize = 15;
 const NEVER_EXECUTED_OPCODE: u32 = 0xF000_0000;
 
+#[repr(C)]
 #[derive(Getters, MutGetters, Setters)]
 #[getset(get = "pub", set = "pub")]
 pub struct Arm7tdmiCpu<I: MemoryInterface> {
@@ -392,19 +408,14 @@ impl<I: MemoryInterface> Arm7tdmiCpu<I> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Getters)]
-#[getset(get = "pub")]
-pub struct CpuSnapshot {
-    general_registers: [u32; 16],
-    banked_registers_fiq: [u32; 7],
-    banked_registers_svc: [u32; 2],
-    banked_registers_abt: [u32; 2],
-    banked_registers_irq: [u32; 2],
-    banked_registers_und: [u32; 2],
-    spsrs: [u32; 5],
-    cpsr: u32,
-    pipeline: [u32; 2],
-    next_access_pattern: u8,
+impl<I: MemoryInterface> Arm7tdmiCpu<I> {
+    pub const fn general_register_offset(index: usize) -> usize {
+        std::mem::offset_of!(Self, general_registers) + index * 4
+    }
+
+    pub const fn cpsr_offset() -> usize {
+        std::mem::offset_of!(Self, cpsr)
+    }
 }
 
 impl<I: MemoryInterface> SaveState for Arm7tdmiCpu<I> {

@@ -5,16 +5,6 @@ pub unsafe extern "C" fn is_condition_met<I: MemoryInterface>(cpu: *mut Arm7tdmi
     cpu.is_condition_met(condition.into()) as u32
 }
 
-pub unsafe extern "C" fn pc<I: MemoryInterface>(cpu: *mut Arm7tdmiCpu<I>) -> u32 {
-    let cpu = unsafe { &*cpu };
-    cpu.pc()
-}
-
-pub unsafe extern "C" fn set_pc<I: MemoryInterface>(cpu: *mut Arm7tdmiCpu<I>, value: u32) {
-    let cpu = unsafe { &mut *cpu };
-    cpu.set_pc(value);
-}
-
 pub unsafe extern "C" fn register<I: MemoryInterface>(cpu: *mut Arm7tdmiCpu<I>, register: u32) -> u32 {
     let cpu = unsafe { &*cpu };
     cpu.register(register as usize)

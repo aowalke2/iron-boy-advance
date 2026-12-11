@@ -2,7 +2,7 @@ use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, arm::BlockDataTransfer, cpu::PC, memory::MemoryInterface};
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, guest};
+use crate::{Compile, emit_action, emit_call, emit_register, emit_set_register, guest};
 
 impl Compile for BlockDataTransfer {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -21,17 +21,11 @@ impl Compile for BlockDataTransfer {
         let mut pre_index = self.pre_index();
         let write_back = self.write_back();
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rn
-        }
+        emit_register::<I>(assembler, rn, 20);
 
-        emit_call(assembler, guest::register::<I> as *const ());
         dynasm! { assembler
             ; .arch aarch64
-            ; mov w20, w0
-            ; mov w21, w0
+            ; mov w21, w20
         }
 
         if switch_mode {
@@ -89,22 +83,10 @@ impl Compile for BlockDataTransfer {
                         if rn as usize == PC && !transfer_pc {
                             flush = true;
                         }
+                        emit_set_register::<I>(assembler, rn, 21);
+                    }
 
-                        dynasm! { assembler
-                            ; .arch aarch64
-                            ; mov x0, x19
-                            ; mov w1, #rn
-                            ; mov w2, w21
-                        }
-                        emit_call(assembler, guest::set_register::<I> as *const ());
-                    }
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; mov x0, x19
-                        ; mov w1, #register
-                        ; mov w2, w23
-                    }
-                    emit_call(assembler, guest::set_register::<I> as *const ());
+                    emit_set_register::<I>(assembler, register, 23);
 
                     if !pre_index {
                         dynasm! { assembler
@@ -147,17 +129,8 @@ impl Compile for BlockDataTransfer {
                             ; add w20, w20, #4
                         }
                     }
+                    emit_register::<I>(assembler, register, 23);
 
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; mov x0, x19
-                        ; mov w1, #register
-                    }
-                    emit_call(assembler, guest::register::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; mov w23, w0
-                    }
                     if register as usize == PC {
                         match write_back && rn as usize == PC {
                             true => {}
@@ -180,14 +153,7 @@ impl Compile for BlockDataTransfer {
                         if rn as usize == PC {
                             flush = true;
                         }
-
-                        dynasm! { assembler
-                            ; .arch aarch64
-                            ; mov x0, x19
-                            ; mov w1, #rn
-                            ; mov w2, w21
-                        }
-                        emit_call(assembler, guest::set_register::<I> as *const ());
+                        emit_set_register::<I>(assembler, rn, 21);
                     }
 
                     if !pre_index {

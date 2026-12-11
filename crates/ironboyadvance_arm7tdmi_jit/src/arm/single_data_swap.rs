@@ -1,9 +1,9 @@
-use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, arm::SingleDataSwap, cpu::PC, memory::MemoryInterface};
 
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, guest};
+use crate::{Compile, emit_action, emit_call, emit_register, emit_set_register, guest};
 
 impl Compile for SingleDataSwap {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -11,16 +11,7 @@ impl Compile for SingleDataSwap {
         let rn = self.rn() as u32;
         let rm = self.rm() as u32;
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rn
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w20, w0
-        }
+        emit_register::<I>(assembler, rn, 20);
         if rn as usize == PC {
             dynasm! { assembler
                ; .arch aarch64
@@ -28,16 +19,7 @@ impl Compile for SingleDataSwap {
             }
         }
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rm
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w21, w0
-        }
+        emit_register::<I>(assembler, rm, 21);
         if rm as usize == PC {
             dynasm! { assembler
                ; .arch aarch64
@@ -89,13 +71,7 @@ impl Compile for SingleDataSwap {
             ; mov x0, x19
         }
         emit_call(assembler, guest::idle_cycle::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rd
-            ; mov x2, x22
-        }
-        emit_call(assembler, guest::set_register::<I> as *const ());
+        emit_set_register::<I>(assembler, rd, 22);
 
         match rd as usize == PC {
             true => {

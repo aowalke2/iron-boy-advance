@@ -4,7 +4,7 @@ use ironboyadvance_arm7tdmi::{
 };
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, guest};
+use crate::{Compile, emit_action, emit_call, emit_register, emit_set_register, guest};
 
 impl Compile for MoveCompareAddSubtractImmediate {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -13,16 +13,7 @@ impl Compile for MoveCompareAddSubtractImmediate {
         let offset = self.offset() as u32;
         let opcode: MovCmpAddSubImmediateOpcode = self.opcode().into();
 
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #rd
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w20, w0
-        }
+        emit_register::<I>(assembler, rd, 20);
 
         match opcode {
             MOV => {
@@ -73,13 +64,7 @@ impl Compile for MoveCompareAddSubtractImmediate {
         }
 
         if opcode != CMP {
-            dynasm! { assembler
-                ; .arch aarch64
-                ; mov w2, w0
-                ; mov x0, x19
-                ; mov w1, #rd
-            }
-            emit_call(assembler, guest::set_register::<I> as *const ());
+            emit_set_register::<I>(assembler, rd, 0);
         }
 
         emit_action(

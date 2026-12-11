@@ -1,8 +1,8 @@
-use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{CpuAction, cpu::SP, memory::MemoryInterface, thumb::SpRelativeLoadStore};
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, emit_immediate_32, guest};
+use crate::{Compile, emit_action, emit_call, emit_immediate_32, emit_register, emit_set_register, guest};
 
 impl Compile for SpRelativeLoadStore {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -11,15 +11,10 @@ impl Compile for SpRelativeLoadStore {
         let load = self.load();
 
         emit_immediate_32(assembler, 20, immediate as u32);
+        emit_register::<I>(assembler, SP as u32, 21);
         dynasm! { assembler
             ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #SP as u32
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; add w20, w20, w0
+            ; add w20, w20, w21
         }
 
         match load {
@@ -31,13 +26,7 @@ impl Compile for SpRelativeLoadStore {
                     ; mov w2, #0
                 }
                 emit_call(assembler, guest::load_rotated_32::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov w2, w0
-                    ; mov x0, x19
-                    ; mov w1, #rd
-                }
-                emit_call(assembler, guest::set_register::<I> as *const ());
+                emit_set_register::<I>(assembler, rd, 0);
                 dynasm! { assembler
                     ; .arch aarch64
                     ; mov x0, x19
@@ -45,15 +34,9 @@ impl Compile for SpRelativeLoadStore {
                 emit_call(assembler, guest::idle_cycle::<I> as *const ());
             }
             false => {
+                emit_register::<I>(assembler, rd, 2);
                 dynasm! { assembler
                     ; .arch aarch64
-                    ; mov x0, x19
-                    ; mov w1, #rd
-                }
-                emit_call(assembler, guest::register::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov w2, w0
                     ; mov x0, x19
                     ; mov w1, w20
                     ; mov w3, #0

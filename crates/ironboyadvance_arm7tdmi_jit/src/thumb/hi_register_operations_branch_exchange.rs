@@ -1,10 +1,10 @@
-use dynasmrt::{Assembler, DynasmApi, aarch64::Aarch64Relocation, dynasm};
+use dynasmrt::{Assembler, aarch64::Aarch64Relocation, dynasm};
 use ironboyadvance_arm7tdmi::{
     CpuAction, HiRegOpsBxOpcode, cpu::PC, memory::MemoryInterface, thumb::HiRegisterOperationsBranchExchange,
 };
 use ironboyadvance_common::memory::AccessPattern;
 
-use crate::{Compile, emit_action, emit_call, guest};
+use crate::{Compile, emit_action, emit_call, emit_register, emit_set_register, guest};
 
 impl Compile for HiRegisterOperationsBranchExchange {
     fn compile<I: MemoryInterface>(&self, assembler: &mut Assembler<Aarch64Relocation>) {
@@ -15,31 +15,13 @@ impl Compile for HiRegisterOperationsBranchExchange {
             true => self.hd() as u32 + 8,
             false => self.rd() as u32,
         };
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #destination
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w20, w0
-        }
+        emit_register::<I>(assembler, destination, 20);
 
         let source = match self.h2() {
             true => self.hs() as u32 + 8,
             false => self.rs() as u32,
         };
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov x0, x19
-            ; mov w1, #source
-        }
-        emit_call(assembler, guest::register::<I> as *const ());
-        dynasm! { assembler
-            ; .arch aarch64
-            ; mov w21, w0
-        }
+        emit_register::<I>(assembler, source, 21);
         if source as usize == PC {
             dynasm! { assembler
                 ; .arch aarch64
@@ -67,25 +49,14 @@ impl Compile for HiRegisterOperationsBranchExchange {
                     ; mov w3, w21
                 }
                 emit_call(assembler, guest::add::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov w2, w0
-                    ; mov x0, x19
-                    ; mov w1, #destination
-                }
-                emit_call(assembler, guest::set_register::<I> as *const ());
+                emit_set_register::<I>(assembler, destination, 0);
                 if destination as usize == PC {
+                    emit_register::<I>(assembler, PC as u32, 20);
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; mov x0, x19
+                        ; and w20, w20, #0xfffffffe
                     }
-                    emit_call(assembler, guest::pc::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; and w1, w0, #0xfffffffe
-                        ; mov x0, x19
-                    }
-                    emit_call(assembler, guest::set_pc::<I> as *const ());
+                    emit_set_register::<I>(assembler, PC as u32, 20);
                     dynasm! { assembler
                         ; .arch aarch64
                         ; mov x0, x19
@@ -109,25 +80,14 @@ impl Compile for HiRegisterOperationsBranchExchange {
                     ; mov w2, w21
                 }
                 emit_call(assembler, guest::mov::<I> as *const ());
-                dynasm! { assembler
-                    ; .arch aarch64
-                    ; mov w2, w0
-                    ; mov x0, x19
-                    ; mov w1, #destination
-                }
-                emit_call(assembler, guest::set_register::<I> as *const ());
+                emit_set_register::<I>(assembler, destination, 0);
                 if destination as usize == PC {
+                    emit_register::<I>(assembler, PC as u32, 20);
                     dynasm! { assembler
                         ; .arch aarch64
-                        ; mov x0, x19
+                        ; and w20, w20, #0xfffffffe
                     }
-                    emit_call(assembler, guest::pc::<I> as *const ());
-                    dynasm! { assembler
-                        ; .arch aarch64
-                        ; and w1, w0, #0xfffffffe
-                        ; mov x0, x19
-                    }
-                    emit_call(assembler, guest::set_pc::<I> as *const ());
+                    emit_set_register::<I>(assembler, PC as u32, 20);
                     dynasm! { assembler
                         ; .arch aarch64
                         ; mov x0, x19
@@ -146,10 +106,9 @@ impl Compile for HiRegisterOperationsBranchExchange {
                 emit_call(assembler, guest::set_cpsr_state::<I> as *const ());
                 dynasm! { assembler
                     ; .arch aarch64
-                    ; mov x0, x19
-                    ; and w1, w21, #0xfffffffe
+                    ; and w21, w21, #0xfffffffe
                 }
-                emit_call(assembler, guest::set_pc::<I> as *const ());
+                emit_set_register::<I>(assembler, PC as u32, 21);
                 dynasm! { assembler
                     ; .arch aarch64
                     ; mov x0, x19
